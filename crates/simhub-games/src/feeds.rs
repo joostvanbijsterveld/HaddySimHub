@@ -299,7 +299,11 @@ pub fn acc(feed: &Feed) {
                 if let Some(prev) = last_lap {
                     if telemetry.current_lap > prev {
                         let corners = coach.take_completed_corners();
-                        coach.finish_lap(&telemetry.track_id, telemetry.current_lap as u32, &corners);
+                        coach.finish_lap(
+                            &telemetry.track_id,
+                            telemetry.current_lap as u32,
+                            &corners,
+                        );
                         for event in coach.take_debrief() {
                             log::info!(
                                 "[{}] coach debrief corner {} {:?}: {} ({})",
