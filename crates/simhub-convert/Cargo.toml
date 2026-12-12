@@ -9,4 +9,5 @@ publish.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+simhub-coach = { path = "../simhub-coach" }
 simhub-model.workspace = true
