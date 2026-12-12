@@ -98,6 +98,9 @@ pub fn decode(physics_page: &[u8], graphics_page: &[u8]) -> Option<AccTelemetry>
         wind_speed: f32_at(g, graphics::WIND_SPEED),
         wind_direction: f32_at(g, graphics::WIND_DIRECTION),
         track_grip_status: i32_at(g, graphics::TRACK_GRIP_STATUS),
+
+        // Coach fields are not sourced from the raw byte decoder yet.
+        ..AccTelemetry::default()
     })
 }
 

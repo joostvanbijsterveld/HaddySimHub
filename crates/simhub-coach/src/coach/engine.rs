@@ -17,6 +17,7 @@ pub struct CoachEngine<B: AudioBackend = NoopAudioBackend> {
     references: ReferenceStore,
     audio: AudioOutput<B>,
     debrief: Vec<CoachingEvent>,
+    completed_corners: Vec<CornerTrace>,
     /// Per (corner_index, rule) cooldown in completed-lap units.
     last_spoken_lap: HashMap<(usize, crate::coach::types::RuleId), u32>,
     lap_cooldown: u32,
@@ -40,6 +41,7 @@ impl<B: AudioBackend> CoachEngine<B> {
             references: ReferenceStore::default(),
             audio: AudioOutput::new(backend),
             debrief: Vec::new(),
+            completed_corners: Vec::new(),
             last_spoken_lap: HashMap::new(),
             lap_cooldown: 2,
             current_lap: 0,
@@ -63,6 +65,10 @@ impl<B: AudioBackend> CoachEngine<B> {
         std::mem::take(&mut self.debrief)
     }
 
+    pub fn take_completed_corners(&mut self) -> Vec<CornerTrace> {
+        std::mem::take(&mut self.completed_corners)
+    }
+
     pub fn audio(&self) -> &AudioOutput<B> {
         &self.audio
     }
@@ -81,6 +87,7 @@ impl<B: AudioBackend> CoachEngine<B> {
 
         let mut out = Vec::new();
         if let Some(corner) = self.segmenter.push(sample) {
+            self.completed_corners.push(corner.clone());
             out.extend(self.evaluate_corner(corner));
         }
         out
