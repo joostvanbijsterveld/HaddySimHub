@@ -5030,6 +5030,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "simhub-coach"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "simhub-model",
+]
+
+[[package]]
 name = "simhub-convert"
 version = "0.1.0"
 dependencies = [
