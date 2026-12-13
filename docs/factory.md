@@ -74,11 +74,12 @@ unless the user already approved that plan in this session.
 4. open the PR with `Fixes #<n>`, in the shape of
    `.github/pull_request_template.md` (Issue, Risk, What and why, Verified,
    Notes);
-5. wait for the required check `Rust tests` and squash-merge, delete the branch,
-   confirm the issue closed.
+5. arm auto-merge with `gh pr merge --squash --auto`; GitHub squash-merges when
+   `Rust tests` is green. The session reports and ends; the next run verifies the
+   merge and the issue close.
 
 Steps 4 and 5 are the `land` skill. `Rust quality` and `Coverage` run alongside;
-they do not block the merge.
+they do not block the merge. The agent does not wait for CI inside the session.
 
 ## Always stops for you
 
