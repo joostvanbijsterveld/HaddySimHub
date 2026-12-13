@@ -1,0 +1,100 @@
+---
+name: land
+description: Use when implemented changes are ready to be committed, pushed and landed on the default branch. Opens the PR, waits for the required check and squash-merges it for low and medium risk; high risk stops at the open PR for the user. Use when the user says "land", "open-pr", "commit this", "push it", "open a PR", "maak een PR", "commit en push", or after `implement` finishes and the working tree holds the finished change.
+---
+
+# Land
+
+Goal: the finished change on `main` for low and medium risk, and an open PR waiting for the user for high risk. The PR is the carrier of the required check, not a review step. The skill does not change code; a red check stops it.
+
+Everything in English.
+
+## 0. Gates
+
+Stop before any git write when:
+- There is nothing to ship: a clean working tree and no unpushed commits.
+- A merge or rebase is in progress, or there are conflict markers in the diff.
+- There is no issue. Follow `.agents/shared/intake.md`: `land` needs an **Issue** to close. No issue → offer to create one (`gh issue create`), and stop until it exists.
+
+Read `docs/factory.md` and classify the risk from the issue labels and the diff; the diff wins. The landing step depends on it, so say the risk and why in the report.
+
+## 1. Checks
+
+- Run the checks the diff can affect, on the full workspace, never a filtered subset:
+  - `cargo fmt --all -- --check`
+  - `cargo test --workspace --locked`
+  - `cargo build -p simhub-app --locked` (the repository keeps builds warning-free; this is the command in `AGENTS.md`)
+  - when `Cargo.toml`, `Cargo.lock` or `deny.toml` changed: `cargo machete`, `cargo deny check`, `cargo audit`
+- If `implement` reported these checks this session on the same diff, reuse its results and say so.
+- The review passes of `implement` step 5a did not run this session on this diff, and it holds code → run them here (target `worktree`, issue text as the input), or at minimum one `review-pass` with the `fit` lens. A critical or high finding in the diff stops this skill like a failing check: report it, commit nothing.
+- A failure that is not a documented pre-existing one → stop and report it. Do not commit.
+
+## 2. What goes in
+
+Read `git status` and the full diff. Then:
+- Stage explicit paths only (`git add <path>…`, never `git add -A` or `.`).
+- Check scope per hunk, not only per file: every hunk traces to the plan, a recorded deviation, or the request. Hunks that don't (review cleanups, refactors, renames, reformatting, fixes in neighbouring code) stay out of this PR: list them with `file:line` and offer to move them to their own branch. A file that holds both kinds → ask how to split it; never use interactive `git add -p`. The diff turns out to hold more than one goal → stop and propose a split.
+- Leave these out, and name each one to the user: files no plan step or request traces to, debug/temporary code, local config, generated output, secrets or credentials, large binaries.
+- The diff touches a security trigger (the list in the `plan` skill, step 4) and that review did not run this session → do it first, on the changed files.
+
+## 3. Commit message
+
+Follow the repo's convention, read from `git log -20 --no-merges --format=%s <default-branch>`: capitalised imperative sentences with no type prefix, as the history uses. No clear convention → an imperative summary.
+- Subject: imperative, ≤ 72 characters, says what changes for the user or system.
+- Body: why, plus anything a reviewer must know (a telemetry offset, saved config, a follow-up). No file-by-file list. The PR body carries `Fixes #<n>`; the squash commit replaces this message on `main`.
+- End with the attribution lines the harness requires, if any.
+
+## 4. Commit, push, PR
+
+The user has agreed in advance to commit, push, open the PR and — for low and medium risk — merge it once the required check is green. Don't ask. The decisions that do need the user (a hunk outside the goal, a split, a failing check, a high risk) were made in steps 0–2; with one still open, this step does not start. Run the steps in order:
+
+1. **Commit** — `git commit`.
+2. **Push** — `git push -u origin <branch>`. Never force-push, never push to the default branch.
+3. **Pull request** — `gh pr create --base <default-branch> --title … --body-file …`.
+4. **Issue status** — follow `.agents/shared/issue-status.md` (assign it; a no-op when `implement` already did it).
+
+A step that fails → stop there and report it; the steps before it stay done, the steps after it do not run. A PR already exists for the branch → update its body with `gh pr edit <n> --body-file …` instead of creating one, also without asking.
+
+PR body, unless the repo has a template:
+
+```
+## Issue
+Fixes #<n>
+
+## Risk
+low | medium | high — <why>
+
+## What and why
+<2-4 sentences>
+
+## Verified
+- `<command>` → <actual result from step 1>
+
+## Notes
+<saved config, telemetry offset, known limitation — or "None">
+```
+
+Before creating the PR, check the body against the diff and the step 1 output:
+- Every claim in it ("fixed width", "normalises X", "covers Y") is visible in the diff. A claim the diff doesn't support is removed or the code is fixed first.
+- Every result under "Verified" is output you saw this session. A check that didn't run is written as **not run**.
+- No promise of later work on the PR ("results follow in a comment") unless it is done before this skill ends.
+
+## 5. Land
+
+**High risk** → stop at the open PR: report it and start `watch-pr`, which follows the checks and review comments from there. The user merges.
+
+**Low or medium** → arm the merge:
+1. Read the required check once: `gh pr checks <n> --required`. Already failing → stop and report; do not arm. Pending or green → go on.
+2. `gh pr merge <n> --squash --auto --delete-branch`. GitHub squash-merges as soon as the required check is green; `Rust quality` and `Coverage` do not gate it.
+3. The branch is behind (strict protection) → `gh pr update-branch <n>`, then arm. A real conflict → stop and report.
+4. Report the PR and stop; do not wait for CI in this session. The merge and the issue are verified on the next run (`gh pr view <n> --json state,mergedAt,mergeCommit`, `gh issue view <n> --json state`). Still open after the merge → close it with `gh issue close <n>` and a line pointing at the merge commit.
+
+A failure at any step stops the skill there; what already happened stays.
+
+## Output
+
+Merged or armed: PR URL, the merge commit or that it merges when `Rust tests` is green, the risk, and the issue state. Open (high risk): PR URL, why it stopped and whether `watch-pr` follows it, plus the risk. Anything left out of the commit, with the reason. Then run the `learn` skill over this session.
+
+After the merge, on the next run: verify `gh pr view` and `gh issue view`, move the session back to the main repository, remove the worktree (`worktree_remove`) and delete the local branch. Say what is left behind.
+
+Never arm auto-merge on a red required check or for a high-risk change; never force-push, never use `--admin`, never disable or skip a check.

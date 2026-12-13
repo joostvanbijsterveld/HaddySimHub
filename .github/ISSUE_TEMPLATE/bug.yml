@@ -1,0 +1,59 @@
+name: Bug
+description: Something behaves differently from what it should.
+title: ""
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The three lines below are what `analyze-bug` starts from. Quote the exact
+        message or value; a paraphrase sends the search the wrong way.
+        [docs/factory.md](https://github.com/joostvanbijsterveld/HaddySimHub/blob/main/docs/factory.md)
+        says how the issue is worked.
+
+  - type: textarea
+    id: trigger
+    attributes:
+      label: Trigger
+      description: >-
+        The game and its version, the dashboard, and what you did. Say so when it
+        happens with no game running.
+      placeholder: ACC 1.9, race dashboard, car on track for a few minutes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed
+      description: The exact error or log line, the wrong value, or what is missing.
+      placeholder: |
+        The fuel delta shows 0.0 while the tank drains. Log line:
+        `WARN simhub-convert: fuel delta missing from frame`
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should happen, and according to whom (spec, docs, earlier behaviour, another dashboard).
+    validations:
+      required: true
+
+  - type: textarea
+    id: since-when
+    attributes:
+      label: When it started
+      description: The version, release or change after which it appeared. "Never worked" is an answer too.
+    validations:
+      required: false
+
+  - type: input
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The shortest sequence that shows it. A recording or a sample datagram helps when you have one.
+    validations:
+      required: false
