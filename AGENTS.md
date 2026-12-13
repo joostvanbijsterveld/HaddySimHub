@@ -33,6 +33,7 @@ compile the app, so install them on demand.
   with C++") and `rustup`. libclang is **not** needed: `simetry` is built without the
   features that run bindgen.
 - `SimConnect.dll` is loaded at runtime, so building needs no MSFS SDK.
+- The `watch-pr` scripts need PowerShell 7 (`pwsh`), not only `powershell.exe`.
 
 ## Conventions
 
@@ -62,9 +63,15 @@ compile the app, so install them on demand.
   `RUST_LOG` overrides it.
 - **Version**: CD bakes the release tag into the exe through `HADDYSIMHUB_VERSION`;
   the self-updater compares it with the latest GitHub release.
-- **Project skills**: shared skills live in `.agents/skills/` and are committed.
-  Claude-specific personal settings and IDE scratch files under `.claude/` stay
-  ignored.
+- **Project skills and agents**: workflow skills live in `.opencode/skills/<id>/SKILL.md`
+  and subagents in `.opencode/agents/<id>.md`; both are committed, and the shared
+  rules they read are in `.agents/shared/` (`intake`, `issue-status`, `design-review`,
+  `evidence`). Plans, bug analyses and refinement files go to `.agents/plans/`, which
+  stays local (git-ignored). Claude-specific personal settings and IDE scratch files
+  under `.claude/` stay ignored.
+- **Issues** live in this repository (`joostvanbijsterveld/HaddySimHub`), as `.agents/shared/intake.md`
+  describes; there is no second tracker and no project board. Work is issue-first,
+  small and risk-classified as [`docs/factory.md`](./docs/factory.md) sets out.
 - **Live checks**: questions only a running game can answer are tracked in
   [`docs/live-verification.md`](./docs/live-verification.md). Remove an entry once
   a session has settled it.
@@ -74,13 +81,23 @@ compile the app, so install them on demand.
 - Do not commit `target/` or `log/`.
 - Do not enable simetry's default features: they run bindgen and need libclang.
 
-## Git & Pull Requests
+## Issues, Branches and Landing
 
-- `main` is a protected branch. Direct pushes are rejected — land changes via a pull request.
+- Work is issue-first and small: one issue is one behaviour, one PR and one squash
+  commit on `main`. An issue the factory may pick up carries `ready`;
+  `risk:low`, `risk:medium` and `risk:high` say who lands it. A change closes its
+  issue with `Fixes #<n>`.
+- `main` is protected: direct pushes are rejected. `land` opens a thin PR so the
+  required check can run, and squash-merges it for low and medium risk. High risk
+  stops at the open PR for a human.
 - Required status check: **Rust tests** (defined in `.github/workflows/ci.yml`).
-  The `Rust quality` and `Coverage` jobs run on every pull request too.
-- Admin enforcement is on (`enforce_admins`), so even `gh pr merge --admin` still requires green checks. Auto-merge is not enabled for this repository.
-- No approving review is required (required review count is 0), but the checks above are mandatory.
+  `Rust quality` and `Coverage` run on every pull request too; they do not block
+  the merge.
+- Admin enforcement is on (`enforce_admins`), so even `gh pr merge --admin` still
+  requires green checks. GitHub auto-merge is not enabled; the agent merges once
+  the required check is green.
+- No approving review is required (required review count is 0), but the required
+  check is mandatory.
 - GitHub Actions are pinned to commit SHAs with a trailing `# vX.Y.Z` comment in the workflow files. When updating an action, change both the SHA and the version comment.
 
 ## Security & Deployment
