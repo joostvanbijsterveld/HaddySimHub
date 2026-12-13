@@ -79,7 +79,7 @@ Never resolve a thread a human started, and never reply on one without a yes. Ne
 
 The PR is merged or closed, or the user says stop → there is no monitoring to switch off; report and clean up.
 
-**Worktree cleanup.** Merged or closed, and the PR's branch is checked out in a worktree other than the main checkout (`git worktree list`) → remove it without asking: move the session's working directory to the main checkout first, then `git worktree remove <path>` and `git branch -D <branch>` (a squash merge makes `-d` refuse). The worktree holds uncommitted changes, or commits its remote branch lacks → keep it and report it.
+**Worktree cleanup.** Merged or closed → follow `.agents/shared/worktree.md` for this PR's branch: run its script with `-DryRun` first, then remove without asking when the checks there pass (PR merged, tree clean, no patch missing from the base). A closed-unmerged PR, a dirty tree, or a patch missing from the base → keep the worktree and report the reason. This session may be sitting in that worktree: `worktree.md`'s procedure moves it to the main checkout first.
 
 **Issue after the merge.** Merged, and the PR names an issue (its body's issue reference, else the branch name's key) → follow `.agents/shared/issue-status.md`. Closed without a merge → leave the issue as it is.
 
