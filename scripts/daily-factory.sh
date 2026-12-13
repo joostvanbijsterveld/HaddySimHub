@@ -191,9 +191,10 @@ Rules that override the skills where they conflict:
 - Read .opencode/skills/ship/SKILL.md and run `ship` for this issue,
   following the phase skills it chains (analyze-bug when the cause is
   unknown, plan, implement, land), subject to the overrides below.
-- Host checks are real: this Linux host has the pinned Rust toolchain and
-  the workspace builds and tests on Linux (game acquisition is stubbed off
-  Windows; the runtime target is still Windows). Run the local checks the
+- Host checks are real: this Linux host has the pinned Rust toolchain, a
+  system C toolchain and `pkg-config` (see AGENTS.md, Environment & Setup),
+  and the workspace builds and tests on Linux (game acquisition is stubbed
+  off Windows; the runtime target is still Windows). Run the local checks the
   skills require: `cargo fmt --all -- --check`, `cargo test --workspace
   --locked`, `cargo build -p simhub-app --locked`, and — when the diff
   touches the dependency files and the tools are installed — cargo-machete,

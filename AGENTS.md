@@ -36,6 +36,15 @@ compile the app, so install them on demand.
 - Needs the MSVC C++ build tools (Visual Studio Build Tools, "Desktop development
   with C++") and `rustup`. libclang is **not** needed: `simetry` is built without the
   features that run bindgen.
+- Linux development host (Ubuntu): `sudo apt-get install -y build-essential
+  pkg-config libfontconfig-dev` plus `rustup` for the pinned toolchain
+  (`rust-toolchain.toml`). `build-essential` provides the `cc` that `ring` compiles
+  with and that rustc links through; `pkg-config` and `libfontconfig-dev` are what
+  Slint's fontconfig probe needs — every other `*-sys` crate here dlopens at runtime
+  or is `cfg`'d out, so no further `-dev` packages are required. There are no
+  compiler or `pkg-config` shims on the host; don't add any. Extra `-dev` packages
+  (wayland, xkbcommon) only become necessary if a non-dlopen Slint backend is ever
+  enabled.
 - `SimConnect.dll` is loaded at runtime, so building needs no MSFS SDK.
 - The `watch-pr` scripts need PowerShell 7 (`pwsh`), not only `powershell.exe`.
 
