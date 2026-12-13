@@ -26,6 +26,8 @@ No plan file → stop before any edit. Say so in one line and offer: *"There is 
 
 Every implementation runs in its own git worktree, on its own branch off the up-to-date default branch. Never edit in the current checkout: it may hold another change in flight, uncommitted work, or the default branch itself.
 
+**Sweep first.** Before creating or reusing a worktree, run the sweep from `.agents/shared/worktree.md` and put its one-line result in the report. A merged worktree for this same issue is removed by the sweep, not reused; removal at the end of this skill never happens — the work is uncommitted by design.
+
 1. A worktree for this issue already exists (`git worktree list`, branch or path containing the issue key) → reuse it and say so.
 2. Otherwise fetch the default branch and create one: `git worktree add ../<repo-abbrev>-<issue-key> -b <branch> origin/<default-branch>`, where `<repo-abbrev>` is the initials of the repo folder name (`HaddySimHub` → `hsh`). Keep the folder name short: a long path plus `target/` can pass the Windows 260-character limit. Branch name follows the project's convention (`AGENTS.md`, recent branches, usually `feat/<short-slug>` or `fix/<short-slug>`); no clear convention → `<feat|fix>/<issue-key>-<short-slug>`, from the plan's **Type** and goal. Don't ask; the report names the branch. Use the session's worktree tool (`worktree_create`) when it is available.
 3. Switch the session's working directory to the worktree (`session.move`), so all edits, builds and test runs happen there. File paths in the plan that point at the original checkout map to the same relative path in the worktree.
@@ -37,6 +39,7 @@ Every implementation runs in its own git worktree, on its own branch off the up-
 | "The current branch is already fresh and clean" | Still a worktree. The rule removes the judgement call, not just the dirty cases. |
 | "Installing dependencies again is slow" | Slower than untangling two changes in one tree. Do it once per worktree. |
 | "It's a tiny change" | Size is not the criterion; separation is. |
+| "I'll clean up at the end, once merged" | Merging is the user's, outside this session. The sweep at the next start catches it; deleting here would take the uncommitted work with it. |
 
 The report names the worktree path and branch.
 
@@ -142,6 +145,7 @@ The report contains, in this order:
 ## Result
 <1-2 sentences: what now works. Or: which step is blocked and why>
 Worktree: <path> on branch <branch>
+Worktrees swept: <the sweep line from `.agents/shared/worktree.md`>
 Issue: <the issue-status line, or "none">
 
 <the three evidence blocks, as `.agents/shared/evidence.md` says: open changes of course, medium findings left with a reason, verifier items still open → Needs your judgement>
@@ -172,4 +176,4 @@ Issue: <the issue-status line, or "none">
 
 Every result is something you saw in tool output this session. A check that did not run is written as **not run**, with the reason.
 
-Then offer the next step in one line: an `explain-change` walkthrough of what was built, a review of the uncommitted diff (findings outside this change become follow-ups, not edits), then `land` to commit, push and land it (`ship` when the issue still needs the analysis and plan).
+Then offer the next step in one line: a review of the uncommitted diff (findings outside this change become follow-ups, not edits), then `land` to commit, push and land it (`ship` when the issue still needs the analysis and plan).

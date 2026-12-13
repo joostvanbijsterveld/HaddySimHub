@@ -1,6 +1,6 @@
 # Design review: seams, implicit concepts and external writes
 
-Shared by the skills that judge a design (pr-review, explain-change, plan, plan-verifier). Correctness checks ask whether the code works; these ask whether the shape will hold once a second consumer, a new game, another dashboard or a move to another codebase arrives.
+Shared by the skills that judge a design (pr-review, plan, plan-verifier). Correctness checks ask whether the code works; these ask whether the shape will hold once a second consumer, a new game, another dashboard or a move to another codebase arrives.
 
 ## When
 

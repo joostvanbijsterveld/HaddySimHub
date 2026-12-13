@@ -41,8 +41,8 @@ compile the app, so install them on demand.
   (the exe), `simhub-games` (game list and feed threads), `simhub-telemetry`
   (readers), `simhub-model` (display contract and telemetry structs),
   `simhub-convert` (telemetry → `DisplayUpdate`), `simhub-core` (display selection
-  and dashboard snapshots), `simhub-ui` (Slint window), `simhub-update` (self-update
-  and single instance).
+  and dashboard snapshots), `simhub-ui` (Slint window), `simhub-coach` (ACC
+  coaching engine, ADR-0007), `simhub-update` (self-update and single instance).
 - **Prefer existing crates** over in-house code. Write our own only where no
   maintained crate covers the need or the crate fails a concrete requirement, and
   say why in the module docs ([ADR-0006](./docs/adr/0006-use-existing-crates-and-drop-raw-capture.md)).
@@ -98,8 +98,8 @@ compile the app, so install them on demand.
   `Rust quality` and `Coverage` run on every pull request too; they do not block
   the merge.
 - Admin enforcement is on (`enforce_admins`), so even `gh pr merge --admin` still
-  requires green checks. GitHub auto-merge is not enabled; the agent merges once
-  the required check is green.
+  requires green checks. GitHub auto-merge is enabled; `land` arms it for low and
+  medium risk, so GitHub squash-merges when the required check is green.
 - No approving review is required (required review count is 0), but the required
   check is mandatory.
 - GitHub Actions are pinned to commit SHAs with a trailing `# vX.Y.Z` comment in the workflow files. When updating an action, change both the SHA and the version comment.

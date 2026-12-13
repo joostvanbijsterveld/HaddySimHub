@@ -5,7 +5,7 @@ description: Use when an issue, feature request or other assignment is not ready
 
 # Refine
 
-Goal: decide whether the work is **ready to plan**. When it isn't, prepare a refinement: draft acceptance criteria grounded in the current code, and the exact questions that still need an answer. Preparation only. Product decisions belong to the user, so never invent one. Nothing is changed in an existing issue, the code or the repository; creating an issue in this repository is allowed only with the user's yes (see `.agents/shared/intake.md`).
+Goal: decide whether the work is **ready to plan**. When it isn't, prepare a refinement: draft acceptance criteria grounded in the current code, and the exact questions that still need an answer. Preparation only. Product decisions belong to the user, so never invent one. Nothing is changed in an existing issue, the code or the repository — unless the user explicitly asks for the issue to be updated (step 6); creating an issue in this repository is allowed only with the user's yes (see `.agents/shared/intake.md`).
 
 Everything in English.
 
@@ -110,13 +110,13 @@ Verdict: <verdict>
 
 Then show the user:
 1. the verdict, plus the readiness table and `Spec verifier: PASS | FAIL (<n> open) | not run`
-2. **the issue text, ready to paste or to create an issue with:** acceptance criteria, out of scope, and the open questions for the user. Never edit an existing issue or post a comment; create a new issue in this repository only after a yes (`.agents/shared/intake.md`).
+2. **the issue text, ready to paste or to create an issue with:** acceptance criteria, out of scope, and the open questions for the user. Show that text before changing anything. Edit an existing issue only when the user explicitly asks for the update: apply the shown text with `gh issue edit` and verify the result; never post a comment unprompted. Create a new issue in this repository only after a yes (`.agents/shared/intake.md`).
 3. the next step in one line:
    - Ready → the `plan` skill with `<key>`, which picks up the refinement file
    - otherwise → who has to answer what first
 
 ## Never
 
-- Edit an existing issue, comment on it, or transition it. Creating a new issue in this repository is allowed only with the user's yes (step 6).
+- Edit an existing issue, comment on it, or transition it without the user explicitly asking for that update — and, for an edit, only after showing the exact new text (step 6). Creating a new issue in this repository is allowed only with the user's yes (step 6).
 - Fill a product gap with an assumption presented as a requirement. An assumption is always marked as `assumption — confirm with <who>`.
 - Change tracked project files. The refinement file under `.agents/plans/` is the only file written.

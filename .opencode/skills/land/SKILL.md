@@ -18,6 +18,8 @@ Stop before any git write when:
 
 Read `docs/factory.md` and classify the risk from the issue labels and the diff; the diff wins. The landing step depends on it, so say the risk and why in the report.
 
+**Worktree sweep.** Run the sweep from `.agents/shared/worktree.md` before committing or pushing, and include its one-line result in the Output. When the sweep removes this branch's worktree — its PR is already merged — there is nothing to land: stop after the sweep and say so. Never remove the worktree at the end of this skill while its PR is still open; `watch-pr` may still need it for fixes.
+
 ## 1. Checks
 
 - Run the checks the diff can affect, on the full workspace, never a filtered subset:
@@ -49,11 +51,11 @@ Follow the repo's convention, read from `git log -20 --no-merges --format=%s <de
 The user has agreed in advance to commit, push, open the PR and — for low and medium risk — merge it once the required check is green. Don't ask. The decisions that do need the user (a hunk outside the goal, a split, a failing check, a high risk) were made in steps 0–2; with one still open, this step does not start. Run the steps in order:
 
 1. **Commit** — `git commit`.
-2. **Push** — `git push -u origin <branch>`. Never force-push, never push to the default branch.
-3. **Pull request** — `gh pr create --base <default-branch> --title … --body-file …`.
+2. **Sync with the base, then push** — follow `.agents/shared/pr-sync.md` (*before* the push): fetch the default branch, merge it locally when behind (`git merge --no-edit origin/<default-branch>`; conflicts stop this skill before anything is pushed, the local commit stays), and re-run step 1's checks on the merged tree — results from before the merge do not count for the pushed head. Then one `git push -u origin <branch>`. Never force-push, never push to the default branch.
+3. **Pull request** — `gh pr create --base <default-branch> --title … --body-file …` when no PR exists for the branch yet. After the push, the body always goes through pr-sync's *after* half; for a new PR, the body created here is checked the same way below before it is created.
 4. **Issue status** — follow `.agents/shared/issue-status.md` (assign it; a no-op when `implement` already did it).
 
-A step that fails → stop there and report it; the steps before it stay done, the steps after it do not run. A PR already exists for the branch → update its body with `gh pr edit <n> --body-file …` instead of creating one, also without asking.
+A step that fails → stop there and report it; the steps before it stay done, the steps after it do not run. A PR already exists for the branch → no create in step 3; its body is reconciled with the pushed head there (`gh pr edit <n> --body-file …`), also without asking.
 
 PR body, unless the repo has a template:
 
@@ -74,28 +76,27 @@ low | medium | high — <why>
 <saved config, telemetry offset, known limitation — or "None">
 ```
 
-Before creating the PR, check the body against the diff and the step 1 output:
+Before creating the PR — or updating its body after a push, per `.agents/shared/pr-sync.md` — check the body against the diff and the step 1 output **for the pushed head** (after the step-2 base merge, when one happened):
 - Every claim in it ("fixed width", "normalises X", "covers Y") is visible in the diff. A claim the diff doesn't support is removed or the code is fixed first.
-- Every result under "Verified" is output you saw this session. A check that didn't run is written as **not run**.
+- Every result under "Verified" is output from checks you saw this session on the pushed head. A check that didn't run on this head is written as **not run**.
 - No promise of later work on the PR ("results follow in a comment") unless it is done before this skill ends.
 
 ## 5. Land
 
 **High risk** → stop at the open PR: report it and start `watch-pr`, which follows the checks and review comments from there. The user merges.
 
-**Low or medium** → land it:
-1. `gh pr checks <n> --required --watch`. Only the required check gates the merge; `Rust quality` and `Coverage` run alongside.
-2. Green → `gh pr merge <n> --squash --delete-branch`.
-3. The merge refuses because the branch is behind (strict protection) → `gh pr update-branch <n>`, then wait again. A real conflict → stop and report.
-4. Red → stop and report. One re-run of a check the `ci-failure-triager` classifies as infrastructure or transient is allowed (`gh run rerun --failed`), then wait once more; still red → leave the PR open and start `watch-pr`.
-5. Confirm the result: `gh pr view <n> --json state,mergedAt,mergeCommit` and `gh issue view <n> --json state`. The issue closes through `Fixes`; still open → close it with `gh issue close <n>` and a line pointing at the merge commit, and say so.
+**Low or medium** → arm the merge:
+1. Read the required check once: `gh pr checks <n> --required`. Already failing → stop and report; do not arm. Pending or green → go on.
+2. `gh pr merge <n> --squash --auto --delete-branch`. GitHub squash-merges as soon as the required check is green; `Rust quality` and `Coverage` do not gate it.
+3. The branch is behind (strict protection) → `gh pr update-branch <n>`, then arm. A real conflict → stop and report.
+4. Report the PR and stop; do not wait for CI in this session. The merge and the issue are verified on the next run (`gh pr view <n> --json state,mergedAt,mergeCommit`, `gh issue view <n> --json state`). Still open after the merge → close it with `gh issue close <n>` and a line pointing at the merge commit.
 
 A failure at any step stops the skill there; what already happened stays.
 
 ## Output
 
-Merged: PR URL, merge commit SHA, the issue state and the risk. Open: PR URL, why it stopped and whether `watch-pr` follows it, plus the risk. Anything left out of the commit, with the reason. Then run the `learn` skill over this session.
+Merged or armed: PR URL, the merge commit or that it merges when `Rust tests` is green, the risk, and the issue state. Open (high risk): PR URL, why it stopped and whether `watch-pr` follows it, plus the risk. Report also the base sync (already up to date | merged `<sha>` — checks re-run `<result>`) and the PR body (`created` | `updated: <what changed>` | `already up to date`, per `.agents/shared/pr-sync.md`). Anything left out of the commit, with the reason, and the worktree sweep line from step 0. Then run the `learn` skill over this session.
 
-After a merge from a worktree: move the session back to the main repository, remove the worktree (`worktree_remove`) and delete the local branch. Say what is left behind.
+After the merge, on the next run: verify `gh pr view` and `gh issue view`, move the session back to the main repository, remove the worktree (`worktree_remove`) and delete the local branch. Say what is left behind.
 
-Never force-push, never use `--admin`, never disable or skip a check, never merge a high-risk change or a red or pending required check.
+Never arm auto-merge on a red required check or for a high-risk change; never force-push, never use `--admin`, never disable or skip a check.

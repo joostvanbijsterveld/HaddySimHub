@@ -26,6 +26,25 @@ refactor is split into issues before implementation starts. `plan` states the
 size, and `ship` stops when it exceeds the budget. A change that cannot be
 described in one sentence is usually two issues.
 
+## The issue shape
+
+Two templates in `.github/ISSUE_TEMPLATE/` produce the shape the skills read;
+blank issues are off, so an issue starts as a change or a bug.
+
+- **Change** — Goal (one sentence, one observable outcome), Why now, In scope and
+  Out of scope (with every sibling named), Acceptance criteria (3-7 in
+  Given / When / Then), and the size budget.
+- **Bug** — Trigger (game and version, dashboard, what you did), Observed (the
+  exact message, log line or value), Expected and according to whom, When it
+  started, Reproduction.
+
+`gh issue create` bypasses the templates, so an issue the agent writes uses the
+same headings. `analyze-bug` reads Trigger / Observed / Expected, and `refine`
+takes Goal, scope and acceptance criteria as its input.
+
+The templates set no `ready` or `risk:*` label: whether the factory may pick the
+issue up is your decision, and the risk follows the diff.
+
 ## Risk decides who lands it
 
 The diff wins over the label: a `risk:low` issue that ends up touching the
@@ -52,12 +71,15 @@ unless the user already approved that plan in this session.
    `cargo test --workspace --locked`, `cargo build -p simhub-app --locked`, and
    `cargo machete`, `cargo deny check`, `cargo audit` when the dependency files
    change;
-4. open the PR with `Fixes #<n>`;
-5. wait for the required check `Rust tests` and squash-merge, delete the branch,
-   confirm the issue closed.
+4. open the PR with `Fixes #<n>`, in the shape of
+   `.github/pull_request_template.md` (Issue, Risk, What and why, Verified,
+   Notes);
+5. arm auto-merge with `gh pr merge --squash --auto`; GitHub squash-merges when
+   `Rust tests` is green. The session reports and ends; the next run verifies the
+   merge and the issue close.
 
 Steps 4 and 5 are the `land` skill. `Rust quality` and `Coverage` run alongside;
-they do not block the merge.
+they do not block the merge. The agent does not wait for CI inside the session.
 
 ## The daily run
 

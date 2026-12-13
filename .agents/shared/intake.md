@@ -1,7 +1,8 @@
 # Intake: what the work is about
 
 Shared by the skills that start from a task rather than from code (`plan`, `refine`,
-`implement`, `land`, `analyze-bug`, `explain-change`, `ship`, `pr-review`).
+`implement`, `land`, `analyze-bug`, `ship`, `pr-review`,
+`create-issue`).
 Resolve what the work is about before doing anything else, and ask only for what
 neither the repository nor `gh` can answer.
 
@@ -18,12 +19,26 @@ gh issue view <n> --json number,title,body,state,labels,comments
 Read the comments too: acceptance criteria and decisions are often discussed
 there rather than in the body.
 
+An issue written from the templates in `.github/ISSUE_TEMPLATE/` carries
+`Goal`, `In scope`, `Out of scope` and `Acceptance criteria` (a change) or
+`Trigger`, `Observed` and `Expected` (a bug). Treat those sections as the issue's
+goal and criteria. `gh issue create` bypasses the templates, so an issue created
+from here uses the same headings; the shape is described in `docs/factory.md`.
+
 Issues are created in this repository itself, not in an external tracker. When
 the work has no issue and one would help traceability (a plan, a PR or a bug
 analysis needs a key), create it here with `gh issue create --title … --body …`
 and use the returned number. Ask before creating unless the skill is already
 running with the user's go-ahead for this work, reuse an existing issue for the
 same work, and never create a second issue for it.
+
+Creating an issue, whether the user asks for one or another skill needs one for
+traceability, follows the `create-issue` skill: it interrogates critically over
+several rounds before anything is filed, uses the template shape from
+`docs/factory.md`, and reads a refinement, analysis or plan file that already
+exists so answered questions are not asked again. When the issue is created only
+for traceability inside a skill the user already gave the go-ahead for, that
+go-ahead is the yes step 5 of `create-issue` asks for.
 
 ## Ready and risk
 
