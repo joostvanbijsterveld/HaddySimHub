@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review a PR or branch - a colleague's or your own - against the issue it implements - requirements coverage, architecture (seams, implicit concepts), correctness, tests, security, performance, scope, checks, plus three independent review passes (correctness, tests, fit) whose findings are verified and triaged, and a full walkthrough when the change is structural. Asks nothing the PR can answer; reports findings and a verdict, changes nothing on its own. Use when the user says "pr-review", "review deze PR", "review PR #123", or asks for a review of a feature/change PR against its issue, including bot dependency-update PRs (versions, majors, advisories, patches).
+description: Review a PR or branch - a colleague's or your own - against the issue it implements - requirements coverage, architecture (seams, implicit concepts), correctness, tests, security, performance, scope, checks, plus three independent review passes (correctness, tests, fit) whose findings are verified and triaged; for structural changes it adds a short reading-order and decisions section so the change can be followed before it is judged. Asks nothing the PR can answer; reports findings and a verdict, changes nothing on its own. Use when the user says "pr-review", "review deze PR", "review PR #123", or asks for a review of a feature/change PR against its issue, including bot dependency-update PRs (versions, majors, advisories, patches).
 ---
 
 # PR review
@@ -20,7 +20,7 @@ Dependency-update PR (bot author, or the diff touches only `Cargo.toml`, `Cargo.
 **Ask nothing the PR can answer.** The only input that may need a question is the issue behind this PR: follow `.agents/shared/intake.md`, also looking for keys in the PR title and body (`#<n>` or `joostvanbijsterveld/HaddySimHub#<n>`). Categories: **Issue**, **PR description only**, **None**. A detected key is used without asking. "PR description only" and "None" mean the review runs against the PR body and the default checks.
 
 - **Focus points are never asked.** Text in the args after the target (`pr-review 123 check the decoder offsets`) is a focus point: step 3 investigates it first and answers it explicitly. Without one, the review is the same full review.
-- **The walkthrough is never asked.** Step 2a decides it from the tracer's report.
+- **The extra explanation for structural changes is never asked.** Step 2a decides it from the tracer's report.
 
 ## 1. Target and issue
 
@@ -37,7 +37,7 @@ Issue: read it and its comments as the intake says; comments matter when accepta
 
 **Fan out first.** Right after step 1, dispatch the independent reads together, so they run in parallel while you work through steps 2-4:
 
-- **Trace:** the `change-tracer` subagent with the PR number, the repository root, the numbered requirements and the focus points from the args (if any). Always runs. Its report is the input for the walkthrough decision (step 2a), for step 3b, and for the callers/siblings and reachability checks in step 4.
+- **Trace:** the `change-tracer` subagent with the PR number, the repository root, the numbered requirements and the focus points from the args (if any). Always runs. Its report is the input for the structural decision (step 2a), for step 3b, and for the callers/siblings and reachability checks in step 4.
 - **Review passes:** three `review-pass` subagents, per step 4c. Skipped for a dependency-update PR; the 4b checks cover it.
 - **CI:** `gh pr checks <n> --watch=false`; any check red → the `ci-failure-triager` subagent with the PR number, the repository root and the known CI noise. Its classification is step 5's result.
 - **Dependency-update PR:** one `general` subagent per major bump, and one for all `[patch]`/version pins together (step 4b); at most 8 subagents, batch the majors beyond that. Give each the crate, from → to version, the repository root and the PR number, the matching bullet of step 4b copied verbatim, and the rule "read-only: no edits, no git writes, `gh api` only as a GET". Each returns one line per breaking change or pin: what it is, how the repo uses it (`file:line`), verdict, evidence (changelog or release URL).
@@ -46,9 +46,9 @@ The subagents collect; the review judges. Before a finding rests on a subagent's
 
 Per requirement: implemented / partially / missing / not verifiable from the diff, with `file:line` as evidence. Also list what the PR does that the issue does not ask for - scope creep is a finding ("review separately"), unless the PR body declares it.
 
-## 2a. Walkthrough decision
+## 2a. Structural changes: reading order and decisions
 
-Every review explains the change: the summary block in the output (Goal, Approach, Deviation from the issue) is always there. A full walkthrough (`explain-change`) is added only when the change is **structural**. Decide it from the tracer's report as soon as it returns; never ask.
+Every review explains the change: the summary block in the output (Goal, Approach, Deviation from the issue) is always there. For a **structural** change the output adds two short sections - **Reading order** and **Decisions** - built from the tracer's report and the issue already read; no separate file, no second trace. Decide it from the tracer's report as soon as it returns; never ask.
 
 Structural when any of these holds:
 
@@ -61,10 +61,13 @@ Structural when any of these holds:
 
 Not structural: dependency-update PRs that only bump versions (step 4b covers them), text, styling and Slint layout without logic, config values, test-only changes, renames without behaviour change, and a fix local to one function that changes no contract.
 
-In doubt → structural. A walkthrough too many costs tokens; one too few costs understanding.
+In doubt → structural. Extra sections too many cost tokens; too few cost understanding.
 
-- **Structural** → run the `explain-change` skill on this PR, handing it the issue already read and the tracer's report, so it does not trace again. Its intent-vs-code items become findings.
-- **Not structural** → no walkthrough. The output says so in one line, naming why no criterion holds.
+- **Structural** → add both sections to the output (template below):
+  - **Reading order** - numbered steps from entry point to rendering: `file:line`, what happens there, why it changed (tracer **Reading order**). More than 3 hops or more than one layer → a Mermaid flow diagram instead of prose steps.
+  - **Decisions** - the 2-4 choices that shape the change: what was chosen, the alternative rejected, why (plan, PR body or comments; otherwise mark `inferred`), and the trade-off it costs. A seam introduced or widened is one of the decisions: name what it makes explicit and what it leaves implicit, with what each implicit point costs later (`.agents/shared/design-review.md`).
+  - The tracer's intent-vs-code items become findings or requirement updates as usual (steps 2 and 6); hidden impact is already covered by its **Callers and siblings** and **Hidden dependencies**.
+- **Not structural** → no extra sections. The output says so in one line, naming why no criterion holds.
 
 ## 3. Focus points from the args
 
@@ -113,7 +116,7 @@ Your own review is anchored on the tracer's map and on what you read first. Thre
 2. **tests** - would each new test fail on the base code; which requirement has no test that pins it.
 3. **fit** - the right change for the issue (root cause for a bug), fit with neighbouring games, feeds, converters and dashboards, repo conventions and review checklist, scope.
 
-Brief each with the target (PR number, or the branch when there is no PR), the repository root, the issue text copied verbatim (title, description, acceptance-criteria comments; the pass does not read the issue itself), the numbered requirements, its lens, the focus points from the args (if any) and, when already known, the paths of `AGENTS.md`, `docs/` and the ADRs. Never your own findings, the tracer report or the walkthrough: a pass that is handed your conclusions returns them confirmed. A subagent unavailable → run the three lenses yourself as separate, explicit sweeps after step 4, each re-reading the diff from the top.
+Brief each with the target (PR number, or the branch when there is no PR), the repository root, the issue text copied verbatim (title, description, acceptance-criteria comments; the pass does not read the issue itself), the numbered requirements, its lens, the focus points from the args (if any) and, when already known, the paths of `AGENTS.md`, `docs/` and the ADRs. Never your own findings, the tracer report or the step 2a sections: a pass that is handed your conclusions returns them confirmed. A subagent unavailable → run the three lenses yourself as separate, explicit sweeps after step 4, each re-reading the diff from the top.
 
 ## 5. Checks
 
@@ -137,13 +140,13 @@ Every dropped finding of severity medium or higher gets one line under **Dropped
 
 ## Output
 
-A 3-5 line summary block, then the walkthrough line, the verdict, requirements, focus points (only when the args gave them), findings worst first. The summary states intent and design - **Goal** (which problem from the issue), **Approach** (the core design, key files), **Deviation from the issue** (where the approach differs from what the issue proposed, or "none"). One finding per line: `file:line — what is wrong → what it should be`. No restating the diff file by file.
+A 3-5 line summary block, then the explanation line, the verdict, requirements, focus points (only when the args gave them), architecture, (structural only: reading order and decisions), findings worst first. The summary states intent and design - **Goal** (which problem from the issue), **Approach** (the core design, key files), **Deviation from the issue** (where the approach differs from what the issue proposed, or "none"). One finding per line: `file:line — what is wrong → what it should be`. No restating the diff file by file.
 
 ```
 Goal: <the problem from the issue this PR solves>
 Approach: <core design in one or two sentences, key files>
 Deviation from the issue: <where and why, or "none">
-Walkthrough: <path> — structural: <criterion> | skipped — not structural: <why no criterion holds>
+Explanation: structural: <criterion> — Reading order + Decisions below | skipped — not structural: <why no criterion holds>
 
 PR #<n> "<title>" (<issue key>)[ — own PR, self-review] → Verdict: fix first
 
@@ -161,6 +164,13 @@ Focus points (only when given in the args)
 Architecture — seam: <what the PR introduces or widens, or "no seam touched">
 ❌ <check> — <what is implicit/coupled>, <file>:<line> → <fix>; later: <what waiting costs>
 ⚠️ <check> — <cheap-later point> → <fix>
+
+Reading order (structural only)
+1. <file:line> — <what happens> — <why it changed>
+<or a Mermaid flow diagram when >3 hops or >1 layer>
+
+Decisions (structural only)
+- <choice>: <chosen> over <alternative> because <why, or inferred>; cost: <trade-off>
 
 Findings
 ❌ <file>:<line> — <what is wrong> → <what it should be>  (also raised by: <pass>)

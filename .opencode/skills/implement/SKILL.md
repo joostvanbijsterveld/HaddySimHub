@@ -172,4 +172,4 @@ Issue: <the issue-status line, or "none">
 
 Every result is something you saw in tool output this session. A check that did not run is written as **not run**, with the reason.
 
-Then offer the next step in one line: an `explain-change` walkthrough of what was built, a review of the uncommitted diff (findings outside this change become follow-ups, not edits), then `land` to commit, push and land it (`ship` when the issue still needs the analysis and plan).
+Then offer the next step in one line: a review of the uncommitted diff (findings outside this change become follow-ups, not edits), then `land` to commit, push and land it (`ship` when the issue still needs the analysis and plan).

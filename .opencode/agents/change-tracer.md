@@ -1,6 +1,6 @@
 ---
 name: change-tracer
-description: Delegate tracing a code change (PR, branch or worktree diff) to a separate context - reading the changed files fully, following the flow from entry point to rendering, grepping callers and siblings, mapping the seam and its external writes - and get back the facts with file:line, no verdict. Use from explain-change and pr-review before writing the walkthrough or the review. Requires the target and the repository root; read-only.
+description: Delegate tracing a code change (PR, branch or worktree diff) to a separate context - reading the changed files fully, following the flow from entry point to rendering, grepping callers and siblings, mapping the seam and its external writes - and get back the facts with file:line, no verdict. Use from pr-review before writing the review, including its structural reading-order and decisions sections. Requires the target and the repository root; read-only.
 mode: subagent
 permissions:
   - action: edit
