@@ -75,6 +75,10 @@ compile the app, so install them on demand.
 - **Live checks**: questions only a running game can answer are tracked in
   [`docs/live-verification.md`](./docs/live-verification.md). Remove an entry once
   a session has settled it.
+- **Daily run**: `scripts/daily-factory.sh` ships one `ready` low/medium issue
+  per day at 07:00 from the Linux host; a run that stops hands the issue back
+  with a comment, `ready` removed and `needs-human` added. See
+  [`docs/factory.md`](./docs/factory.md#the-daily-run).
 
 ## Do Not
 
