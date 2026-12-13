@@ -90,11 +90,6 @@ jobs:
             coverage-${{ runner.os }}-
             cargo-${{ runner.os }}-
 
-      - name: Install unzip
-        run: |
-          choco install unzip --yes --no-progress
-          Add-Content $env:GITHUB_PATH "$env:ChocolateyInstall\bin"
-
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
