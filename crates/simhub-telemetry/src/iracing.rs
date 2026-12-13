@@ -199,6 +199,7 @@ pub mod session {
 
 /// The `simetry` side of iRacing: its state answers [`VarSource`], and its
 /// session YAML fills in what the telemetry block does not carry.
+#[cfg(windows)]
 pub mod simetry_source {
     use super::{VarSource, session, telemetry_from};
     use simetry::iracing::SimState;

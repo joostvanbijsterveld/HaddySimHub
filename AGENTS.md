@@ -28,7 +28,11 @@ compile the app, so install them on demand.
 
 ## Environment & Setup
 
-- Windows only. CI and CD run on `windows-latest`. There is no CodeQL scanning.
+- Windows is the runtime target: CI and CD run on `windows-latest`; there is
+  no CodeQL scanning. The workspace also builds and tests on Linux for
+  development — game acquisition (shared memory, SimConnect, simetry) is
+  `cfg(windows)` with a not-running stub elsewhere. Nothing talks to a game
+  off Windows; developing and testing the decoders and logic there is fine.
 - Needs the MSVC C++ build tools (Visual Studio Build Tools, "Desktop development
   with C++") and `rustup`. libclang is **not** needed: `simetry` is built without the
   features that run bindgen.

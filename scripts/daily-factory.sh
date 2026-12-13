@@ -191,15 +191,15 @@ Rules that override the skills where they conflict:
 - Read .opencode/skills/ship/SKILL.md and run `ship` for this issue,
   following the phase skills it chains (analyze-bug when the cause is
   unknown, plan, implement, land), subject to the overrides below.
-- Local-check deviation, recorded everywhere it matters: this host has no
-  Rust toolchain and the workspace is Windows-only (the `windows` crate),
-  so local cargo test/build/fmt/machete/deny/audit cannot succeed here.
-  Do not run them. Write and keep the tests the plan requires; their
-  execution is deferred to the PR's required Windows CI check
-  `Rust tests`. In the PR body under "Verified", write each local check as
-  **not run locally — Linux host without a Rust toolchain; gated by the
-  required CI check `Rust tests`**. Claim only results you actually saw
-  (the CI watch in the land step counts).
+- Host checks are real: this Linux host has the pinned Rust toolchain and
+  the workspace builds and tests on Linux (game acquisition is stubbed off
+  Windows; the runtime target is still Windows). Run the local checks the
+  skills require: `cargo fmt --all -- --check`, `cargo test --workspace
+  --locked`, `cargo build -p simhub-app --locked`, and — when the diff
+  touches the dependency files and the tools are installed — cargo-machete,
+  cargo deny check and cargo audit. The PR's required Windows CI check
+  `Rust tests` still gates the merge: it is the only place the Windows
+  code paths compile. Claim only results you actually saw.
 - Land only when the reclassified risk (the diff wins over the label) is
   low or medium AND `gh pr checks <n> --required --watch` is green. High
   risk, a red or still-pending required check, a plan that splits, open
