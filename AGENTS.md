@@ -66,6 +66,15 @@ compile the app, so install them on demand.
   The steps are in `docs/architecture.md`.
 - **Dashboard text** follows the web dashboards the app replaced; the truck
   dashboard is Dutch.
+- **Slint layout widths**: equal `horizontal-stretch` does not mean equal widths —
+  a layout starts each element at its content-derived preferred size and only then
+  distributes the remaining space by stretch. A card whose longest line is a live
+  value therefore widens/narrows as that value gains or loses characters (seen on
+  the ETS2 truck dashboard, where the fuel string drove the column widths). Pin
+  dashboard columns with an explicit `width` on each instance, as the race, truck
+  and flight rows in `crates/simhub-ui/ui/dashboard.slint` do. Rows whose longest
+  line never changes (the rally sector cards, the truck footer indicators) can
+  stay bare — their preferred width is stable.
 - **Zero warnings**: keep `cargo test` and `cargo build` free of warnings.
 - **Tests** are named as sentences describing the behaviour
   (`a_short_datagram_is_rejected`).
@@ -100,6 +109,8 @@ compile the app, so install them on demand.
 
 ## Issues, Branches and Landing
 
+- **Issues and pull requests are in English**: never paste Dutch dashboard text,
+  labels or user wording into an issue or PR body; translate or paraphrase it.
 - Work is issue-first and small: one issue is one behaviour, one PR and one squash
   commit on `main`. An issue the factory may pick up carries `ready`;
   `risk:low`, `risk:medium` and `risk:high` say who lands it. A change closes its
