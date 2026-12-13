@@ -1,7 +1,7 @@
 # Intake: what the work is about
 
 Shared by the skills that start from a task rather than from code (`plan`, `refine`,
-`implement`, `land`, `analyze-bug`, `explain-change`, `ship`, `pr-review`,
+`implement`, `land`, `analyze-bug`, `ship`, `pr-review`,
 `create-issue`).
 Resolve what the work is about before doing anything else, and ask only for what
 neither the repository nor `gh` can answer.
