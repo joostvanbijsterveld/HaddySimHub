@@ -15,6 +15,8 @@ Read and follow `.agents/shared/intake.md` and `docs/factory.md`. Categories: **
 
 Say the issue, the risk and the size budget at the start, so the user can see how far the run will go.
 
+Then run the worktree sweep from `.agents/shared/worktree.md` once, before phase 1: merges between sessions are cleaned here instead of being carried along. Its one-line result goes in the report. The phases run their own sweeps too; this one is what catches a run that stops before `implement`.
+
 ## Phases
 
 Run each phase by reading and following that skill's `SKILL.md` in `.opencode/skills/`, with one exception: the skill's closing "offer the next step" or "do not start it" line is replaced by the gate after it. A phase skill's own questions (plan's one round, implement's change of course, land's scope split) are real decisions: ask them as that skill says.
@@ -51,6 +53,7 @@ After phase 5, or at the gate where the run ended:
 - Implement: <worktree, branch>; checks: <result>; verifier: <result>; review passes: <result>
 - Dashboard check: <looks right | changed: what | same as the base demo | skipped — no layout change | by hand: why>
 - Landing: <auto-merge armed | merged | PR waiting: why | skipped: why>
+- Worktrees: <the sweep line from `.agents/shared/worktree.md`>
 - Stopped for: <the open question | none>
 ```
 

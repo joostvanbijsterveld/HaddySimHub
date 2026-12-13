@@ -18,6 +18,8 @@ Stop before any git write when:
 
 Read `docs/factory.md` and classify the risk from the issue labels and the diff; the diff wins. The landing step depends on it, so say the risk and why in the report.
 
+**Worktree sweep.** Run the sweep from `.agents/shared/worktree.md` before committing or pushing, and include its one-line result in the Output. When the sweep removes this branch's worktree — its PR is already merged — there is nothing to land: stop after the sweep and say so. Never remove the worktree at the end of this skill while its PR is still open; `watch-pr` may still need it for fixes.
+
 ## 1. Checks
 
 - Run the checks the diff can affect, on the full workspace, never a filtered subset:
@@ -93,7 +95,7 @@ A failure at any step stops the skill there; what already happened stays.
 
 ## Output
 
-Merged or armed: PR URL, the merge commit or that it merges when `Rust tests` is green, the risk, and the issue state. Open (high risk): PR URL, why it stopped and whether `watch-pr` follows it, plus the risk. Report also the base sync (already up to date | merged `<sha>` — checks re-run `<result>`) and the PR body (`created` | `updated: <what changed>` | `already up to date`, per `.agents/shared/pr-sync.md`). Anything left out of the commit, with the reason. Then run the `learn` skill over this session.
+Merged or armed: PR URL, the merge commit or that it merges when `Rust tests` is green, the risk, and the issue state. Open (high risk): PR URL, why it stopped and whether `watch-pr` follows it, plus the risk. Report also the base sync (already up to date | merged `<sha>` — checks re-run `<result>`) and the PR body (`created` | `updated: <what changed>` | `already up to date`, per `.agents/shared/pr-sync.md`). Anything left out of the commit, with the reason, and the worktree sweep line from step 0. Then run the `learn` skill over this session.
 
 After the merge, on the next run: verify `gh pr view` and `gh issue view`, move the session back to the main repository, remove the worktree (`worktree_remove`) and delete the local branch. Say what is left behind.
 
