@@ -50,7 +50,7 @@ pub use sysinfo::Pid;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-pub const REPO_OWNER: &str = "HaddyAlpaca";
+pub const REPO_OWNER: &str = "joostvanbijsterveld";
 pub const REPO_NAME: &str = "HaddySimHub";
 
 /// The release asset CD uploads. Matched by its full name, as the C# updater
