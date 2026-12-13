@@ -313,8 +313,8 @@ fn truck_dashboard() -> DashboardSnapshot {
                     metric("Route", "13:00"),
                     metric("Departure", "Rotterdam (Cargo)"),
                     metric("Destination", "Utrecht (Depot)"),
-                    metric("Remaining", "1:30 / 120 km"),
-                    metric("Next rest", "1:00"),
+                    metric("Remaining", "1:30 (5 min) / 120 km"),
+                    metric("Next rest", "1:00 (3 min)"),
                     metric("Speed limit", "90 km/h"),
                 ],
                 [75, 165, 255],
@@ -323,7 +323,7 @@ fn truck_dashboard() -> DashboardSnapshot {
                 "JOB",
                 vec![
                     metric("Truck", "Volvo FH"),
-                    metric("Deadline", "10:00"),
+                    metric("Deadline", "10:00 (30 min)"),
                     metric("Income", "€ 32,145"),
                     metric("Cargo", "Helicopter (2,500 kg)"),
                 ],
@@ -579,6 +579,22 @@ mod tests {
         let flight = demo_dashboard(DashboardKind::Flight);
         assert_eq!(flight.groups_middle.len(), 3);
         assert_eq!(flight.navigation_group.title, "NAVIGATION");
+    }
+
+    #[test]
+    fn demo_truck_shows_real_time_in_parentheses() {
+        let truck = demo_dashboard(DashboardKind::Truck);
+        let route = &truck.groups_top[0].metrics;
+        let remaining = route.iter().find(|m| m.label == "Remaining").unwrap();
+        assert_eq!(remaining.value, "1:30 (5 min) / 120 km");
+        let next_rest = route.iter().find(|m| m.label == "Next rest").unwrap();
+        assert_eq!(next_rest.value, "1:00 (3 min)");
+        let deadline = truck.groups_top[1]
+            .metrics
+            .iter()
+            .find(|m| m.label == "Deadline")
+            .unwrap();
+        assert_eq!(deadline.value, "10:00 (30 min)");
     }
 
     #[test]
