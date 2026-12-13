@@ -11,6 +11,7 @@ the matching dashboard in a Slint window. It is a single Rust executable,
 Cargo.toml                    workspace manifest; rust-toolchain.toml pins Rust
 ├── crates/simhub-app/         the HaddySimHub executable: startup, logging, runner thread
 ├── crates/simhub-games/       the supported games and their feed threads
+├── crates/simhub-coach/       ACC coaching engine: normalized samples in, events out (ADR-0007)
 ├── crates/simhub-telemetry/   reading each game's source: decoders and acquisition
 ├── crates/simhub-model/       the display contract (DisplayUpdate) and telemetry structs
 ├── crates/simhub-convert/     telemetry → DisplayUpdate, one module per game
@@ -47,7 +48,7 @@ GameDisplay feed thread (one at a time):
 
 ### Telemetry sources
 
-`simhub-telemetry` splits every source in two. **Decoding** — bytes to a
+`simhub-telemetry` splits every source in two (ADR-0008). **Decoding** — bytes to a
 telemetry struct — is pure and unit-tested against the offsets each game
 publishes, so a wrong offset fails a build rather than drawing
 a plausible dashboard. **Acquisition** is thin:
@@ -103,9 +104,17 @@ every second and saved to `%APPDATA%\HaddySimHub\config\window.json` when they
 change, so arranging it on a sim rig needs no restart or close. At startup the
 position is restored unless it no longer lies on a connected monitor.
 
+### Coaching
+
+`simhub-coach` (ADR-0007) is independent of the UI and of every reader. The
+ACC feed maps its telemetry into the normalized `TelemetrySample` through
+`simhub_convert::acc_coach`, drives the engine from the feed loop, and logs
+the events it emits; the audio backend is a no-op for now, so nothing is
+audible yet.
+
 ### Update and single instance
 
-`simhub-update` wraps `self_update`: at startup it compares the version baked in
+`simhub-update` wraps `self_update` (ADR-0009): at startup it compares the version baked in
 at build time (`HADDYSIMHUB_VERSION`, set by CD to the release tag) with the
 latest GitHub release, replaces `HaddySimHub.exe` with the one in
 `haddy-simhub.zip`, and restarts with `--no-update`. Failures are logged and
