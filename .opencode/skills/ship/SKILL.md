@@ -31,7 +31,7 @@ Run each phase by reading and following that skill's `SKILL.md` in `.opencode/sk
    - Ask once: **Looks right** (Recommended) or **Change** (the user says what). A change within the plan's goal → make it with the rules of `implement` step 2, re-run the affected tests, and show it again. A change outside the goal → a follow-up, not this PR.
    - Stop the app when the check is done.
    - A dashboard value that the converter tests cover needs no eye gate; a layout change does.
-5. **Land** — run `land`. Low and medium risk merge themselves once the required check is green; high risk stops at the open PR and hands over to `watch-pr`.
+5. **Land** — run `land`. Low and medium risk arm auto-merge and merge themselves once the required check is green; high risk stops at the open PR and hands over to `watch-pr`.
 
 Never merge a high-risk change, a red required check or a pending one. Never approve, never force-push, never bypass branch protection.
 
@@ -50,7 +50,7 @@ After phase 5, or at the gate where the run ended:
 - Plan: <path> — <n steps>; size: <files, crates, lines>; assumptions: <list | none>
 - Implement: <worktree, branch>; checks: <result>; verifier: <result>; review passes: <result>
 - Dashboard check: <looks right | changed: what | same as the base demo | skipped — no layout change | by hand: why>
-- Landing: <merge commit | PR waiting: why | skipped: why>
+- Landing: <auto-merge armed | merged | PR waiting: why | skipped: why>
 - Stopped for: <the open question | none>
 ```
 

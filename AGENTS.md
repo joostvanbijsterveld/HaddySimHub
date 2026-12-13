@@ -94,8 +94,8 @@ compile the app, so install them on demand.
   `Rust quality` and `Coverage` run on every pull request too; they do not block
   the merge.
 - Admin enforcement is on (`enforce_admins`), so even `gh pr merge --admin` still
-  requires green checks. GitHub auto-merge is not enabled; the agent merges once
-  the required check is green.
+  requires green checks. GitHub auto-merge is enabled; `land` arms it for low and
+  medium risk, so GitHub squash-merges when the required check is green.
 - No approving review is required (required review count is 0), but the required
   check is mandatory.
 - GitHub Actions are pinned to commit SHAs with a trailing `# vX.Y.Z` comment in the workflow files. When updating an action, change both the SHA and the version comment.
