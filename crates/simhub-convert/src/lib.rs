@@ -6,6 +6,7 @@
 
 pub mod ac;
 pub mod acc;
+pub mod acc_coach;
 pub mod acrally;
 pub mod dirt2;
 pub mod ets;
