@@ -26,6 +26,9 @@ for the C# application; their decisions carried over to the Rust one.
 - [ADR-0004: Migrate the backend to Rust and the UI to Slint](adr/0004-migrate-backend-to-rust-and-ui-to-slint.md)
 - [ADR-0005: Capture raw game-source telemetry](adr/0005-pin-telemetry-layout-with-a-generated-manifest.md) (superseded)
 - [ADR-0006: Use existing crates, and drop raw telemetry capture](adr/0006-use-existing-crates-and-drop-raw-capture.md)
+- [ADR-0007: Put coaching in a separate, UI-independent crate](adr/0007-coaching-as-a-separate-crate.md)
+- [ADR-0008: Split telemetry decoding from acquisition](adr/0008-split-decoding-from-acquisition.md)
+- [ADR-0009: Ship a single Windows exe and self-update in place](adr/0009-single-exe-self-update-from-github-releases.md)
 
 ## Documentation rules
 
