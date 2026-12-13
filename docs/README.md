@@ -7,6 +7,8 @@ discover from the folder names alone.
 
 - [Architecture overview](architecture.md) — repository map, runtime flow,
   crate boundaries, and how to add a game.
+- [The dark factory](factory.md) — issue-first work, the risk ladder and how a
+  change lands on `main`.
 - [Checks that need a running game](live-verification.md) — the open questions
   only a play session can settle.
 - [Existing Rust telemetry implementations](rust-telemetry-implementations.md)
@@ -36,4 +38,6 @@ for the C# application; their decisions carried over to the Rust one.
 - Keep implementation-specific notes in the module docs of the code they
   describe.
 - Link new documents from this index so they can be found without knowing the
-  repository layout.
+  repository layout. Agent-facing workflow text is the exception: its entry point
+  is [`AGENTS.md`](../AGENTS.md), and the skills and subagents live in
+  `.opencode/skills/` and `.opencode/agents/`.
