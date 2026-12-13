@@ -109,6 +109,8 @@ compile the app, so install them on demand.
 
 ## Issues, Branches and Landing
 
+- **Issues and pull requests are in English**: never paste Dutch dashboard text,
+  labels or user wording into an issue or PR body; translate or paraphrase it.
 - Work is issue-first and small: one issue is one behaviour, one PR and one squash
   commit on `main`. An issue the factory may pick up carries `ready`;
   `risk:low`, `risk:medium` and `risk:high` say who lands it. A change closes its
