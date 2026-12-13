@@ -13,6 +13,7 @@ log.workspace = true
 simetry = { version = "0.2.3", default-features = false }
 simhub-convert.workspace = true
 simhub-core.workspace = true
+simhub-coach = { path = "../simhub-coach" }
 simhub-model.workspace = true
 simhub-telemetry.workspace = true
 # simetry's clients are async; each feed runs them on a runtime of its own thread.

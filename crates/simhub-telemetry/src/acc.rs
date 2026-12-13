@@ -98,6 +98,9 @@ pub fn decode(physics_page: &[u8], graphics_page: &[u8]) -> Option<AccTelemetry>
         wind_speed: f32_at(g, graphics::WIND_SPEED),
         wind_direction: f32_at(g, graphics::WIND_DIRECTION),
         track_grip_status: i32_at(g, graphics::TRACK_GRIP_STATUS),
+
+        // Coach fields are not sourced from the raw byte decoder yet.
+        ..AccTelemetry::default()
     })
 }
 
@@ -232,7 +235,7 @@ mod tests {
 /// counterpart in `simetry`'s model, so a lap-limited session loses its total.
 pub mod simetry_source {
     use simetry::assetto_corsa_competizione::{
-        RainIntensity, SessionType, SimState, TrackGripStatus,
+        FlagType, RainIntensity, SessionType, SimState, TrackGripStatus,
     };
     use simhub_model::telemetry::AccTelemetry;
 
@@ -276,11 +279,43 @@ pub mod simetry_source {
         }
     }
 
+    fn world_pos(state: &SimState) -> [f32; 3] {
+        let graphics = &state.graphics;
+        graphics
+            .car_coordinates
+            .get(&graphics.player_car_id)
+            .map(|v| [v.x, v.y, v.z])
+            .unwrap_or([0.0, 0.0, 0.0])
+    }
+
+    fn track_id(state: &SimState) -> String {
+        let track = state.static_data.track.trim();
+        let config = state.static_data.track_configuration.trim();
+        if track.is_empty() {
+            return "unknown".to_string();
+        }
+        if config.is_empty() {
+            track.to_string()
+        } else {
+            format!("{track}:{config}")
+        }
+    }
+
+    fn has_yellow_flag(state: &SimState) -> bool {
+        let g = &state.graphics;
+        g.global_flags.yellow
+            || g.global_flags.yellow1
+            || g.global_flags.yellow2
+            || g.global_flags.yellow3
+            || matches!(g.flag, FlagType::Yellow)
+    }
+
     pub fn telemetry_from(state: &SimState) -> AccTelemetry {
         let physics = &state.physics;
         let graphics = &state.graphics;
         let statics = &state.static_data;
         let timing = &graphics.lap_timing;
+        let wheels = &physics.wheels;
 
         AccTelemetry {
             gas: physics.gas,
@@ -317,6 +352,21 @@ pub mod simetry_source {
             wind_speed: graphics.wind_speed,
             wind_direction: graphics.wind_direction,
             track_grip_status: track_grip(&graphics.track_grip_status),
+
+            track_id: track_id(state),
+            sector_index: graphics.current_sector_index,
+            normalized_pos: graphics.normalized_car_position,
+            world_pos: world_pos(state),
+            wheel_slip: [
+                wheels.front_left.slip,
+                wheels.front_right.slip,
+                wheels.rear_left.slip,
+                wheels.rear_right.slip,
+            ],
+            pitch: physics.pitch,
+            is_in_pit: graphics.is_in_pit || graphics.is_in_pit_lane,
+            is_valid_lap: graphics.is_valid_lap,
+            has_yellow_flag: has_yellow_flag(state),
         }
     }
 }

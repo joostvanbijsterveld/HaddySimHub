@@ -38,4 +38,18 @@ pub struct AccTelemetry {
     pub wind_speed: f32,
     pub wind_direction: f32,
     pub track_grip_status: i32,
+
+    // Coaching-oriented fields (populated by the simetry source when available).
+    pub track_id: String,
+    pub sector_index: i32,
+    /// 0.0 ..= 1.0 along the track spline.
+    pub normalized_pos: f32,
+    /// [x, y, z] in meters.
+    pub world_pos: [f32; 3],
+    /// [FL, FR, RL, RR] wheel slip.
+    pub wheel_slip: [f32; 4],
+    pub pitch: f32,
+    pub is_in_pit: bool,
+    pub is_valid_lap: bool,
+    pub has_yellow_flag: bool,
 }

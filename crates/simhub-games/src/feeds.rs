@@ -285,11 +285,52 @@ pub fn acc(feed: &Feed) {
     run_async(feed, async {
         loop {
             let mut client = Client::connect(RETRY_DELAY).await;
+            let mut coach = simhub_coach::CoachEngine::muted();
+            let started = std::time::Instant::now();
+            let mut last_lap: Option<i32> = None;
             log::info!("[{}] Connected to shared memory", feed.game().description);
             while let Some(state) = client.next_sim_state().await {
-                feed.send(convert::acc::convert(&acc::simetry_source::telemetry_from(
-                    &state,
-                )));
+                let telemetry = acc::simetry_source::telemetry_from(&state);
+                feed.send(convert::acc::convert(&telemetry));
+
+                let now_ms = started.elapsed().as_millis() as u64;
+                let sample = simhub_convert::acc_coach::to_coach_sample(&telemetry, now_ms);
+
+                if let Some(prev) = last_lap {
+                    if telemetry.current_lap > prev {
+                        let corners = coach.take_completed_corners();
+                        coach.finish_lap(
+                            &telemetry.track_id,
+                            telemetry.current_lap as u32,
+                            &corners,
+                        );
+                        for event in coach.take_debrief() {
+                            log::info!(
+                                "[{}] coach debrief corner {} {:?}: {} ({})",
+                                feed.game().description,
+                                event.corner_index + 1,
+                                event.rule_id,
+                                event.message,
+                                event.metric_summary
+                            );
+                        }
+                    }
+                }
+                last_lap = Some(telemetry.current_lap);
+
+                for event in coach.push_sample(sample) {
+                    log::debug!(
+                        "[{}] coach {:?} corner {}: {} ({})",
+                        feed.game().description,
+                        event.rule_id,
+                        event.corner_index + 1,
+                        event.message,
+                        event.metric_summary
+                    );
+                }
+                if let Err(error) = coach.pump_audio() {
+                    log::warn!("[{}] coach audio failed: {error}", feed.game().description);
+                }
             }
             log::info!("[{}] Shared memory disconnected", feed.game().description);
         }

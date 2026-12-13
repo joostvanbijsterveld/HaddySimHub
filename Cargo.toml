@@ -9,6 +9,7 @@ members = [
     "crates/simhub-app",
     "crates/simhub-update",
     "crates/simhub-games",
+    "crates/simhub-coach",
 ]
 
 [workspace.package]
