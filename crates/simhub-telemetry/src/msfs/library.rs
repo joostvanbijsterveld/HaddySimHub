@@ -170,15 +170,22 @@ impl SimConnectLibrary {
 mod tests {
     use super::*;
 
+    fn in_sdk(root: &str) -> PathBuf {
+        Path::new(root)
+            .join("SimConnect SDK")
+            .join("lib")
+            .join(LIBRARY_NAME)
+    }
+
     #[test]
     fn the_application_directory_is_searched_first() {
         let paths = candidate_paths(Some(Path::new(r"C:\app")), Some(r"D:\sdk"));
         assert_eq!(
             paths,
             vec![
-                PathBuf::from(r"C:\app\SimConnect.dll"),
-                PathBuf::from(r"D:\sdk\SimConnect SDK\lib\SimConnect.dll"),
-                PathBuf::from(r"C:\MSFS SDK\SimConnect SDK\lib\SimConnect.dll"),
+                Path::new(r"C:\app").join(LIBRARY_NAME),
+                in_sdk(r"D:\sdk"),
+                in_sdk(r"C:\MSFS SDK"),
             ]
         );
     }
@@ -186,12 +193,7 @@ mod tests {
     #[test]
     fn a_blank_sdk_variable_is_ignored() {
         let paths = candidate_paths(None, Some("  "));
-        assert_eq!(
-            paths,
-            vec![PathBuf::from(
-                r"C:\MSFS SDK\SimConnect SDK\lib\SimConnect.dll"
-            )]
-        );
+        assert_eq!(paths, vec![in_sdk(r"C:\MSFS SDK")]);
     }
 
     #[test]

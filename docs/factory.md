@@ -93,11 +93,14 @@ refuses a dirty tree or a checkout that is not on an up-to-date `main`, and
 the agent run is capped at three hours.
 
 The prompt carries the unattended overrides, because a cron job cannot
-answer a gate: no questions are asked — a gate stops the run instead; local
-cargo checks are recorded as not run (this host has no Rust toolchain and
-the workspace is Windows-only) and the required Windows CI check
-`Rust tests` on the PR gates the merge; `learn` applications and
-`watch-pr` loops do not run unattended.
+answer a gate: no questions are asked — a gate stops the run instead;
+`learn` applications and `watch-pr` loops do not run unattended. The host
+has the pinned Rust toolchain plus a system C toolchain and `pkg-config`
+(see `AGENTS.md`, Environment & Setup), and the workspace builds and tests
+on Linux (game acquisition is stubbed off Windows; the runtime target is
+still Windows), so the run executes the usual local checks — and the required
+Windows CI check `Rust tests` on the PR still gates the merge, as the only
+place the Windows code paths compile.
 
 When a run ends with the issue still open — a gate, an open PR at high
 risk, a failure, a timeout — the script, not the agent, comments on the
