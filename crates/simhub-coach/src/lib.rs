@@ -6,3 +6,5 @@
 //! trait so callers can run muted or use a real sink.
 
 pub mod coach;
+
+pub use coach::engine::CoachEngine;
