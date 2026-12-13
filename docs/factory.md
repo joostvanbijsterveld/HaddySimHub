@@ -81,6 +81,42 @@ unless the user already approved that plan in this session.
 Steps 4 and 5 are the `land` skill. `Rust quality` and `Coverage` run alongside;
 they do not block the merge. The agent does not wait for CI inside the session.
 
+## The daily run
+
+One issue a day, unattended, from the Linux host: `scripts/daily-factory.sh`
+runs from cron at 07:00 Europe/Amsterdam and carries exactly one issue
+through `ship`. It picks deterministically — the oldest open `ready` issue
+with `risk:low` or `risk:medium`, never `risk:high`, never `needs-human`,
+never one with an open PR already carrying `Fixes #<n>` — and does nothing
+when the queue is empty. A lockfile allows one run at a time, the run
+refuses a dirty tree or a checkout that is not on an up-to-date `main`, and
+the agent run is capped at three hours.
+
+The prompt carries the unattended overrides, because a cron job cannot
+answer a gate: no questions are asked — a gate stops the run instead; local
+cargo checks are recorded as not run (this host has no Rust toolchain and
+the workspace is Windows-only) and the required Windows CI check
+`Rust tests` on the PR gates the merge; `learn` applications and
+`watch-pr` loops do not run unattended.
+
+When a run ends with the issue still open — a gate, an open PR at high
+risk, a failure, a timeout — the script, not the agent, comments on the
+issue and takes it out of the daily queue: `ready` removed, `needs-human`
+added (the script creates that label on first use). Tomorrow then takes the
+next issue. To retry a handed-over issue: remove `needs-human`, re-add
+`ready`. An issue the run merged is closed by `Fixes #<n>` and needs
+nothing.
+
+Manual runs: `scripts/daily-factory.sh --dry-run` reports the pick and the
+prompt without changing anything; `--issue <n>` runs a specific open issue.
+Logs land in `log/factory-daily.log` and `log/factory-run-<timestamp>.log`
+on the host. The installed entry (the shell opens the redirect before the
+script runs, so `log/` must exist on the host) is:
+
+```
+0 7 * * * TZ=Europe/Amsterdam HOME=/home/joost PATH=/home/joost/.opencode/bin:/home/joost/.local/bin:/usr/local/bin:/usr/bin:/bin /home/joost/HaddySimHub/scripts/daily-factory.sh 2>>/home/joost/HaddySimHub/log/factory-cron.err # haddysimhub-factory
+```
+
 ## Always stops for you
 
 - a high-risk change, at the plan and at the PR;
