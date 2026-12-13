@@ -41,8 +41,8 @@ compile the app, so install them on demand.
   (the exe), `simhub-games` (game list and feed threads), `simhub-telemetry`
   (readers), `simhub-model` (display contract and telemetry structs),
   `simhub-convert` (telemetry → `DisplayUpdate`), `simhub-core` (display selection
-  and dashboard snapshots), `simhub-ui` (Slint window), `simhub-update` (self-update
-  and single instance).
+  and dashboard snapshots), `simhub-ui` (Slint window), `simhub-coach` (ACC
+  coaching engine, ADR-0007), `simhub-update` (self-update and single instance).
 - **Prefer existing crates** over in-house code. Write our own only where no
   maintained crate covers the need or the crate fails a concrete requirement, and
   say why in the module docs ([ADR-0006](./docs/adr/0006-use-existing-crates-and-drop-raw-capture.md)).
