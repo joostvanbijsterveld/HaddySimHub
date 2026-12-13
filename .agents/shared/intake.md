@@ -18,6 +18,12 @@ gh issue view <n> --json number,title,body,state,labels,comments
 Read the comments too: acceptance criteria and decisions are often discussed
 there rather than in the body.
 
+An issue written from the templates in `.github/ISSUE_TEMPLATE/` carries
+`Goal`, `In scope`, `Out of scope` and `Acceptance criteria` (a change) or
+`Trigger`, `Observed` and `Expected` (a bug). Treat those sections as the issue's
+goal and criteria. `gh issue create` bypasses the templates, so an issue created
+from here uses the same headings; the shape is described in `docs/factory.md`.
+
 Issues are created in this repository itself, not in an external tracker. When
 the work has no issue and one would help traceability (a plan, a PR or a bug
 analysis needs a key), create it here with `gh issue create --title … --body …`
