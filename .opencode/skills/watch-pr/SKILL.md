@@ -5,7 +5,7 @@ description: Use when your own pull request, or a bot's PR you take over (e.g. a
 
 # Watch PR
 
-Goal: follow your own open PR, or a bot-authored PR you take over, until it is merged or closed. Every CI failure, merge conflict and review comment is put to the user, with a recommendation, before anything is done about it. Nothing is changed on GitHub or in the code without an explicit yes, with the exceptions the user agreed to in advance: the commit and push of a fix the user chose, updating the PR body to match it, handling review-bot threads and bot comments (step 2a), one re-run of a check classified as flaky or known noise, and updating a branch that is only behind its base (step 2). Each is reported, never asked.
+Goal: follow your own open PR, or a bot-authored PR you take over, until it is merged or closed. Every CI failure, merge conflict and review comment is put to the user, with a recommendation, before anything is done about it. Nothing is changed on GitHub or in the code without an explicit yes, with the exceptions the user agreed to in advance: the commit and push of a fix the user chose, through `.agents/shared/pr-sync.md` (merge the base locally before the push when behind and conflict-free; reconcile the PR body with the pushed head after every push), handling review-bot threads and bot comments (step 2a), one re-run of a check classified as flaky or known noise, and updating a branch that is only behind its base when no local push is planned (step 2). Each is reported, never asked.
 
 Everything in English.
 
@@ -26,7 +26,7 @@ On start, and on every event:
   `pwsh -NoProfile -File .opencode/skills/watch-pr/scripts/Read-PrActivity.ps1 -PullRequest <n>`
   It returns one JSON object: `pullRequest` (number, state, head, base, reviewDecision, mergeable), `reviews`, `comments` and `threads` with `resolved`, `outdated`, `path`, `line` and `messages`. Every review, comment and message has `screenshots`: local paths of images embedded in it. Look at each one with the `read` tool before assessing the comment; a UX point often only makes sense with its screenshot. Use only items that are new since the last check in this session, and unresolved threads. A thread whose first comment is by a review bot (Copilot, CodeRabbit, any `[bot]` or `app/` login), and a general comment by a bot (dependency scans, coverage reports), go to step 2a; everything else, and every human comment, to step 3.
 - **CI:** `gh pr checks <n>`. When a check fails, dispatch the `ci-failure-triager` subagent with the PR number, the repository root, and any known CI noise from `AGENTS.md` or `docs/`. Infra / flaky or known noise, and this check was not re-run yet for the current head → re-run it (`gh run rerun <run-id> --failed`) without asking and report it. Otherwise its classification feeds the recommendation in step 3: caused by this PR → **Fix**; failing again after the re-run → **Re-run** or **Fix**, with the evidence; also failing on base → **Ignore for now**, and say why. Don't read raw CI logs in this thread.
-- **Behind the base:** `gh pr view <n> --json mergeStateStatus` is `BEHIND` (no conflicts, base moved on) → `gh pr update-branch <n>` without asking, once per base commit, and report it. `DIRTY` (real conflicts) → step 3.
+- **Behind the base:** `gh pr view <n> --json mergeStateStatus` is `BEHIND` (no conflicts, base moved on) → follow `.agents/shared/pr-sync.md` (*No local push planned*): `gh pr update-branch <n>` without asking, once per base commit, report it, then the body recheck from pr-sync's *after* half. When a local push is planned this turn, skip update-branch — pr-sync's *before* half merges the base into that push instead. `DIRTY` (real conflicts) → step 3.
 - **Review decision:** this repository requires no approving review (required review count is 0), and a bot's review never counts as one. When CI is green and nothing is open, say that the PR is ready for the user to merge, and name any human approval that is still pending. Merging stays the user's.
 
 **Quiet wake.** A wake that leaves nothing for the user ends the turn with one line, `#<n>: <what came in> — nothing to do`, and no report or question. That covers bot comments without a finding in the PR's own change (coverage reports, scan results without a new finding), checks that passed or are still pending while nothing else is open, and the automatic re-run or branch update. A PR that became ready to merge is not quiet.
@@ -46,7 +46,7 @@ Handled without asking, per thread:
 
 Reply and resolve with exactly this command (it posts under the user's account, marked as an automated reply):
 `pwsh -NoProfile -File .opencode/skills/watch-pr/scripts/Send-PrReply.ps1 -PullRequest <n> -ReplyTo <first comment id> -Thread <threadId> -Resolve -Text '<text>'`
-A fixed thread: commit and push first, then the reply names the commit (checked with `git show <sha>`, as for **Reply**), then resolve. A declined thread: reply with the reason and resolve.
+A fixed thread: commit and push first (both halves of `.agents/shared/pr-sync.md`), then the reply names the commit (checked with `git show <sha>`, as for **Reply**), then resolve. A declined thread: reply with the reason and resolve.
 
 **Rounds.** After every push, request a new Copilot review with `gh pr edit <n> --add-reviewer "@copilot"`, unless Copilot already reviewed the current head or is a pending reviewer (`gh pr view <n> --json reviewRequests,reviews`). Stop requesting after the first round with no in-scope critical or high finding, or after round 3. The request fails (no Copilot on this repo) → say so once and don't request again.
 
@@ -66,12 +66,12 @@ More than 4 items → handle the first 4, then ask about the rest in the next ca
 
 ## 4. Carry out the answer
 
-- **Fix:** a small, local correction within the PR's goal → make it here, with the same rules as `implement`: tests present (a bug gets the test first), no weakened tests, no suppressed lint rules. Then run the checks from `land` step 1. Commit and push go through `land` step 4, without asking (the step that opens a PR does not apply, and neither does the merge: `watch-pr` never merges). After the push, read the whole PR body again against the branch: a claim the fix made wrong, or a test result, decision or open question that later work superseded → rewrite that part (never add the new state next to the old) and update it with `gh pr edit <n> --body-file …`, without asking, and name the change in the report. Bigger than a local correction, or it changes the approach → stop and offer `plan`.
+- **Fix:** a small, local correction within the PR's goal → make it here, with the same rules as `implement`: tests present (a bug gets the test first), no weakened tests, no suppressed lint rules. Then run the checks from `land` step 1. Commit and push go through `land` step 4 and both halves of `.agents/shared/pr-sync.md`, without asking (the step that opens a PR does not apply, and neither does the merge: `watch-pr` never merges); the body reconciliation after the push is part of that, and what changed in the body goes in the report. Bigger than a local correction, or it changes the approach → stop and offer `plan`.
 - **Reply:** show the drafted reply. Post it only after a yes (a reply on the thread, or `gh pr comment`). A reply that says something was fixed or added names the commit and, for a test, the test name. Before posting, check with `git show <sha>` that the commit really contains it. A replier who claims a fix that isn't there costs the reviewer's trust. The same applies to replies a bot posted on your behalf: when one claims a fix, check it the same way, and raise it as an item when it is wrong.
 - **Dismiss:** nothing is posted. If the user wants a short reply, draft it and handle it as a **Reply**.
 - **Later:** record it under follow-ups in the report.
 - **Re-run:** `gh run rerun <run-id> --failed` after a yes.
-- **Update from the base branch:** merge the base branch after a yes (`git fetch origin <default-branch>` then `git merge origin/<default-branch>`). Conflicts → show them and ask per file.
+- **Update from the base branch:** after a yes, pr-sync's *before* half as its own push: `git fetch origin <default-branch>`, then `git merge --no-edit origin/<default-branch>`. Conflicts → show them and ask per file, and push nothing. Clean merge → re-run the `land` step 1 checks on the merged tree, push the merge commit, then pr-sync's *after* half (body recheck); report the merge SHA and any body change.
 
 Never resolve a thread a human started, and never reply on one without a yes. Never approve, merge, enable auto-merge or force-push.
 
@@ -92,7 +92,8 @@ Then report:
 - Bot threads: <fixed n, declined n> — <commits>
 - Dismissed: <item> — <reason>
 - Later: <item>
-- PR body updated: <what changed>
+- Base sync: <already up to date | merged <sha> | update-branch for <base sha>>
+- PR body: <updated: what changed | already matches head>
 - CI: <final status>
 - Worktree: <removed path | kept: reason>
 - Issue: <the after-the-merge line from issue-status, or "none">

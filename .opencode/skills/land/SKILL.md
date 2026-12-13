@@ -49,11 +49,11 @@ Follow the repo's convention, read from `git log -20 --no-merges --format=%s <de
 The user has agreed in advance to commit, push, open the PR and — for low and medium risk — merge it once the required check is green. Don't ask. The decisions that do need the user (a hunk outside the goal, a split, a failing check, a high risk) were made in steps 0–2; with one still open, this step does not start. Run the steps in order:
 
 1. **Commit** — `git commit`.
-2. **Push** — `git push -u origin <branch>`. Never force-push, never push to the default branch.
-3. **Pull request** — `gh pr create --base <default-branch> --title … --body-file …`.
+2. **Sync with the base, then push** — follow `.agents/shared/pr-sync.md` (*before* the push): fetch the default branch, merge it locally when behind (`git merge --no-edit origin/<default-branch>`; conflicts stop this skill before anything is pushed, the local commit stays), and re-run step 1's checks on the merged tree — results from before the merge do not count for the pushed head. Then one `git push -u origin <branch>`. Never force-push, never push to the default branch.
+3. **Pull request** — `gh pr create --base <default-branch> --title … --body-file …` when no PR exists for the branch yet. After the push, the body always goes through pr-sync's *after* half; for a new PR, the body created here is checked the same way below before it is created.
 4. **Issue status** — follow `.agents/shared/issue-status.md` (assign it; a no-op when `implement` already did it).
 
-A step that fails → stop there and report it; the steps before it stay done, the steps after it do not run. A PR already exists for the branch → update its body with `gh pr edit <n> --body-file …` instead of creating one, also without asking.
+A step that fails → stop there and report it; the steps before it stay done, the steps after it do not run. A PR already exists for the branch → no create in step 3; its body is reconciled with the pushed head there (`gh pr edit <n> --body-file …`), also without asking.
 
 PR body, unless the repo has a template:
 
@@ -74,9 +74,9 @@ low | medium | high — <why>
 <saved config, telemetry offset, known limitation — or "None">
 ```
 
-Before creating the PR, check the body against the diff and the step 1 output:
+Before creating the PR — or updating its body after a push, per `.agents/shared/pr-sync.md` — check the body against the diff and the step 1 output **for the pushed head** (after the step-2 base merge, when one happened):
 - Every claim in it ("fixed width", "normalises X", "covers Y") is visible in the diff. A claim the diff doesn't support is removed or the code is fixed first.
-- Every result under "Verified" is output you saw this session. A check that didn't run is written as **not run**.
+- Every result under "Verified" is output from checks you saw this session on the pushed head. A check that didn't run on this head is written as **not run**.
 - No promise of later work on the PR ("results follow in a comment") unless it is done before this skill ends.
 
 ## 5. Land
@@ -93,7 +93,7 @@ A failure at any step stops the skill there; what already happened stays.
 
 ## Output
 
-Merged or armed: PR URL, the merge commit or that it merges when `Rust tests` is green, the risk, and the issue state. Open (high risk): PR URL, why it stopped and whether `watch-pr` follows it, plus the risk. Anything left out of the commit, with the reason. Then run the `learn` skill over this session.
+Merged or armed: PR URL, the merge commit or that it merges when `Rust tests` is green, the risk, and the issue state. Open (high risk): PR URL, why it stopped and whether `watch-pr` follows it, plus the risk. Report also the base sync (already up to date | merged `<sha>` — checks re-run `<result>`) and the PR body (`created` | `updated: <what changed>` | `already up to date`, per `.agents/shared/pr-sync.md`). Anything left out of the commit, with the reason. Then run the `learn` skill over this session.
 
 After the merge, on the next run: verify `gh pr view` and `gh issue view`, move the session back to the main repository, remove the worktree (`worktree_remove`) and delete the local branch. Say what is left behind.
 
