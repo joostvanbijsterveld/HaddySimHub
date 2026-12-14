@@ -1,6 +1,5 @@
-name: Bug
+name: Bug report
 description: Something behaves differently from what it should.
-title: ""
 labels:
   - bug
 body:
