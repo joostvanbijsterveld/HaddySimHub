@@ -83,14 +83,29 @@ they do not block the merge. The agent does not wait for CI inside the session.
 
 ## The daily run
 
-One issue a day, unattended, from the Linux host: `scripts/daily-factory.sh`
-runs from cron at 07:00 Europe/Amsterdam and carries exactly one issue
-through `ship`. It picks deterministically — the oldest open `ready` issue
-with `risk:low` or `risk:medium`, never `risk:high`, never `needs-human`,
-never one with an open PR already carrying `Fixes #<n>` — and does nothing
-when the queue is empty. A lockfile allows one run at a time, the run
-refuses a dirty tree or a checkout that is not on an up-to-date `main`, and
-the agent run is capped at three hours.
+Unattended, from the Linux host: `scripts/daily-factory.sh` runs from cron
+at 07:00 Europe/Amsterdam and drains the queue — it carries issues through
+`ship` one at a time (each agent invocation still ships exactly one issue)
+until no eligible issue remains, a token/usage limit stops it, or a failure
+looks systemic. There is no per-day count: the token budget is the limit,
+not the calendar. `FACTORY_MAX_ISSUES` caps a run when needed (default: no
+cap). It picks deterministically — the oldest open `ready` issue with
+`risk:low` or `risk:medium`, never `risk:high`, never `needs-human`, never
+one with an open PR already carrying `Fixes #<n>` — and does nothing when
+the queue is empty. A lockfile allows one run at a time, the run refuses a
+dirty tree or a checkout that is not on an up-to-date `main` (re-checked and
+re-fast-forwarded before every issue), and each agent run is capped at
+three hours.
+
+An issue blocked by the one just merged joins the same run: the script
+promotes dependents synchronously on every confirmed close — every blocker
+closed as completed and exactly one `risk:*` label, the same rule as the
+`unblock-dependents` workflow, which would otherwise promote them
+asynchronously and race the next pick. Chains drain too: shipping the
+promoted dependent can unblock the next one. When the queue looks drained
+but an auto-merge armed by the last ship has not closed its issue yet (so
+GitHub's workflow promotion is the only path), the run waits once
+(`FACTORY_UNBLOCK_GRACE_SECONDS`, default 120) and re-checks before exiting.
 
 The prompt carries the unattended overrides, because a cron job cannot
 answer a gate: no questions are asked — a gate stops the run instead;
@@ -102,16 +117,20 @@ still Windows), so the run executes the usual local checks — and the required
 Windows CI check `Rust tests` on the PR still gates the merge, as the only
 place the Windows code paths compile.
 
-When a run ends with the issue still open — a gate, an open PR at high
+When a ship ends with the issue still open — a gate, an open PR at high
 risk, a failure, a timeout — the script, not the agent, comments on the
-issue and takes it out of the daily queue: `ready` removed, `needs-human`
-added (the script creates that label on first use). Tomorrow then takes the
-next issue. To retry a handed-over issue: remove `needs-human`, re-add
-`ready`. An issue the run merged is closed by `Fixes #<n>` and needs
-nothing.
+issue and takes it out of the queue: `ready` removed, `needs-human` added
+(the script creates that label on first use). After a gate the run moves
+to the next issue; after a failure, a timeout or a detected token/usage
+limit it stops instead, leaving the rest of the queue untouched for the
+next scheduled run — one bad or unaffordable day must not burn every
+queued issue into `needs-human`. To retry a handed-over issue: remove
+`needs-human`, re-add `ready`. An issue the run merged is closed by
+`Fixes #<n>` and needs nothing.
 
-Manual runs: `scripts/daily-factory.sh --dry-run` reports the pick and the
-prompt without changing anything; `--issue <n>` runs a specific open issue.
+Manual runs: `scripts/daily-factory.sh --dry-run` reports the queue in pick
+order and the prompt for the first issue without changing anything;
+`--issue <n>` runs a specific open issue once, without looping.
 Logs land in `log/factory-daily.log` and `log/factory-run-<timestamp>.log`
 on the host. The installed entry (the shell opens the redirect before the
 script runs, so `log/` must exist on the host) is:
