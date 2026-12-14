@@ -1,0 +1,79 @@
+name: Promote unblocked issues
+
+# Keeps the `ready` label in sync with native blocked-by dependencies:
+# an issue becomes factory-ready only when every issue blocking it is
+# closed as completed (and it carries exactly one risk:* label).
+permissions:
+  issues: write
+
+on:
+  issues:
+    types: [closed, reopened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Blocking issue number to re-evaluate (backfill)"
+        required: true
+        type: string
+
+concurrency:
+  group: promote-unblocked-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Sync ready label with blockers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+    steps:
+      - name: Add or remove ready on dependent issues
+        run: |
+          set -euo pipefail
+          api="repos/${GITHUB_REPOSITORY}"
+
+          blocking="$(gh api --paginate "${api}/issues/${ISSUE_NUMBER}/dependencies/blocking" --jq '.[].number')"
+          if [ -z "${blocking}" ]; then
+            echo "Issue #${ISSUE_NUMBER} blocks nothing; nothing to do."
+            exit 0
+          fi
+
+          while IFS= read -r dep; do
+            [ -n "${dep}" ] || continue
+
+            labels="$(gh api "${api}/issues/${dep}" --jq '[.labels[].name] | join(" ")')"
+            has_ready=false
+            case " ${labels} " in
+              *" ready "*) has_ready=true ;;
+            esac
+            risk_count="$(printf '%s\n' ${labels} | grep -c '^risk:' || true)"
+
+            blockers="$(gh api --paginate "${api}/issues/${dep}/dependencies/blocked_by" --jq '.[] | "\(.state) \(.state_reason // "")"')"
+            unblocked=true
+            while IFS=' ' read -r state reason; do
+              if [ "${state}" != "closed" ] || [ "${reason}" != "completed" ]; then
+                unblocked=false
+              fi
+            done <<< "${blockers}"
+
+            if [ "${unblocked}" = "true" ] && [ "${risk_count}" -eq 1 ]; then
+              if [ "${has_ready}" = "false" ]; then
+                echo "Promoting #${dep} to ready (all blockers completed, risk label present)."
+                gh issue edit "${dep}" --add-label ready
+              else
+                echo "#${dep} is already ready."
+              fi
+            else
+              if [ "${risk_count}" -ne 1 ]; then
+                echo "#${dep}: ${risk_count} risk label(s); ready requires exactly one."
+              fi
+              if [ "${has_ready}" = "true" ]; then
+                echo "Removing ready from #${dep} (a blocker is open or not completed)."
+                gh issue edit "${dep}" --remove-label ready
+              else
+                echo "#${dep} stays unready."
+              fi
+            fi
+          done <<< "${blocking}"
