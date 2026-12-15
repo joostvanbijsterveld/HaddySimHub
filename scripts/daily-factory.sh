@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Daily factory run: drain the ready queue, unattended.
 #
-# Installed on the Linux host "storthoop" as a user cron job at 07:00
-# Europe/Amsterdam (see docs/factory.md, "The daily run"). Flow:
+# Installed on the Linux host "storthoop" as a user cron job at 09:00
+# and 19:00 Europe/Amsterdam (see docs/factory.md, "The daily run"). Flow:
 #
 #   1. Prepare the dedicated factory worktree (detached at
 #      origin/main, next to the main checkout; see
@@ -10,7 +10,7 @@
 #      holds the lock. The checkout this script runs from is never
 #      required to be clean or on main: whatever yesterday's
 #      interactive session left there must not block an unattended
-#      07:00 run.
+#      scheduled run.
 #   2. Loop, oldest first, until the queue is empty:
 #      a. Move the factory worktree to origin/main, then pick the
 #         oldest open `ready` issue
