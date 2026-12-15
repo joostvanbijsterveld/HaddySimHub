@@ -38,7 +38,10 @@ compile the app, so install them on demand.
   features that run bindgen.
 - Linux development host (Ubuntu): `sudo apt-get install -y build-essential
   pkg-config libfontconfig-dev` plus `rustup` for the pinned toolchain
-  (`rust-toolchain.toml`). `build-essential` provides the `cc` that `ring` compiles
+  (`rust-toolchain.toml`). The unattended factory's dashboard captures
+  additionally need `sudo apt-get install -y xvfb x11-apps ffmpeg
+  libxkbcommon-x11-0` (the capture script names the missing tools when
+  they are absent). `build-essential` provides the `cc` that `ring` compiles
   with and that rustc links through; `pkg-config` and `libfontconfig-dev` are what
   Slint's fontconfig probe needs — every other `*-sys` crate here dlopens at runtime
   or is `cfg`'d out, so no further `-dev` packages are required. There are no

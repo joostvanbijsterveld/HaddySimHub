@@ -73,7 +73,7 @@ unless the user already approved that plan in this session.
    change;
 4. open the PR with `Fixes #<n>`, in the shape of
    `.github/pull_request_template.md` (Issue, Risk, What and why, Verified,
-   Notes);
+   Screenshots, Notes);
 5. arm auto-merge with `gh pr merge --squash --auto`; GitHub squash-merges when
    `Rust tests` is green. The session reports and ends; the next run verifies the
    merge and the issue close.
@@ -115,7 +115,14 @@ has the pinned Rust toolchain plus a system C toolchain and `pkg-config`
 on Linux (game acquisition is stubbed off Windows; the runtime target is
 still Windows), so the run executes the usual local checks — and the required
 Windows CI check `Rust tests` on the PR still gates the merge, as the only
-place the Windows code paths compile.
+place the Windows code paths compile. A dashboard-layout change that reaches
+the dashboard check (which classifies from the implemented diff — a label
+says `risk:medium`, the diff makes it high — or via `land`'s standalone
+fallback; the queue itself never picks `risk:high`) also gets before/after demo screenshots,
+captured unattended by `scripts/capture-dashboard.sh` on its own Xvfb
+display (1680x1050, Linux fonts) and embedded in the PR from the
+`pr-<pr>-evidence` branch; they inform the human eye gate at the open PR,
+they do not replace it.
 
 When a ship ends with the issue still open — a gate, an open PR at high
 risk, a failure, a timeout — the script, not the agent, comments on the
