@@ -4,10 +4,16 @@
 # Installed on the Linux host "storthoop" as a user cron job at 07:00
 # Europe/Amsterdam (see docs/factory.md, "The daily run"). Flow:
 #
-#   1. Refuse to run on a dirty tree, a non-main checkout, or when another
-#      run holds the lock.
+#   1. Prepare the dedicated factory worktree (detached at
+#      origin/main, next to the main checkout; see
+#      prepare_factory_worktree below), or refuse when another run
+#      holds the lock. The checkout this script runs from is never
+#      required to be clean or on main: whatever yesterday's
+#      interactive session left there must not block an unattended
+#      07:00 run.
 #   2. Loop, oldest first, until the queue is empty:
-#      a. Fast-forward main, then pick the oldest open `ready` issue
+#      a. Move the factory worktree to origin/main, then pick the
+#         oldest open `ready` issue
 #         labelled `risk:low` or `risk:medium` (never `risk:high`, never
 #         `needs-human`, never one with an open PR already carrying
 #         `Fixes #<n>`). No candidate -> the queue is drained, done.
@@ -48,13 +54,19 @@
 #
 #   --dry-run    Report the queue in pick order and the prompt that
 #                would run for the first issue; change nothing (no
-#                fetch/ff, no opencode, no label edits).
+#                fetch, no worktree creation, no opencode, no label
+#                edits). Works whatever state the checkout is in --
+#                it is the tool for diagnosing exactly that.
 #   --issue <n>  Run that specific open issue instead of picking;
 #                exactly that one issue, no loop.
 #
 # Environment:
 #   FACTORY_REPO              Repository checkout to run in
 #                             (default: the parent of this script).
+#   FACTORY_WORKTREE          Dedicated factory worktree to run the
+#                             agent from (default: hsh-factory next
+#                             to the main checkout). Detached at
+#                             origin/main; do not work in it by hand.
 #   FACTORY_TIMEOUT_SECONDS   Hard cap per opencode run (default 10800).
 #   FACTORY_MAX_ISSUES        Stop after this many processed issues in
 #                             one run (default 0 = no cap: drain the
@@ -79,6 +91,9 @@ export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO="${FACTORY_REPO:-$(cd -- "$SCRIPT_DIR/.." && pwd)}"
+FACTORY_WORKTREE="${FACTORY_WORKTREE:-}"
+FACTORY_WT=""
+FACTORY_WT_MAIN=""
 TIMEOUT="${FACTORY_TIMEOUT_SECONDS:-10800}"
 MAX_ISSUES="${FACTORY_MAX_ISSUES:-0}"
 UNBLOCK_GRACE_SECONDS="${FACTORY_UNBLOCK_GRACE_SECONDS:-120}"
@@ -135,22 +150,64 @@ for tool in git gh opencode python3 flock timeout sleep; do
     command -v "$tool" >/dev/null 2>&1 || abort "required tool not on PATH: $tool"
 done
 
-# The checkout must stay on a clean main between issues: the agent
-# works in worktrees, so a dirty tree here means something went wrong.
-check_checkout() {
-    [ "$(git branch --show-current)" = "main" ] ||
-        abort "checkout is not on main ($(git branch --show-current)); a human needs to sort the checkout first"
-    [ -z "$(git status --porcelain)" ] ||
-        abort "working tree is dirty; refusing to run next to uncommitted work"
+# The agent runs from a dedicated factory worktree, detached at
+# origin/main and re-moved there before every issue -- never from
+# the checkout this script was started in. That checkout doubles as
+# the interactive one, so its branch and uncommitted work are
+# whatever the last human session left behind; requiring it clean
+# and on main made whole cron runs abort on a leftover feature
+# branch or untracked downloads (2026-12-14/15). The per-issue
+# worktrees the agent creates branch from origin/main either way.
+#
+# The factory worktree itself is factory-owned: uncommitted changes
+# to tracked files there still abort (something went wrong, and
+# moving HEAD would destroy them). Untracked files only warn: they
+# cannot be lost by moving HEAD, and a collision with a file in the
+# incoming commit makes the checkout fail loudly, naming the file.
+prepare_factory_worktree() {
+    local common_dir main_repo tracked untracked out
+    if [ -z "$FACTORY_WT" ]; then
+        common_dir="$(git rev-parse --path-format=absolute --git-common-dir)" ||
+            abort "cannot locate the main checkout from $REPO"
+        main_repo="$(dirname -- "$common_dir")"
+        FACTORY_WT_MAIN="$main_repo"
+        FACTORY_WT="${FACTORY_WORKTREE:-$(dirname -- "$main_repo")/hsh-factory}"
+    fi
+
+    git -C "$FACTORY_WT_MAIN" fetch origin main >/dev/null 2>&1 ||
+        abort "git fetch origin main failed"
+    git -C "$FACTORY_WT_MAIN" worktree prune
+
+    if ! git -C "$FACTORY_WT_MAIN" worktree list --porcelain |
+        grep -qxF "worktree $FACTORY_WT"; then
+        [ ! -e "$FACTORY_WT" ] ||
+            abort "$FACTORY_WT exists but is not a worktree of $FACTORY_WT_MAIN; move it aside or set FACTORY_WORKTREE"
+        out="$(git -C "$FACTORY_WT_MAIN" worktree add --detach "$FACTORY_WT" origin/main 2>&1)" ||
+            abort "cannot create the factory worktree at $FACTORY_WT: $out"
+        log "Created factory worktree at $FACTORY_WT (detached at origin/main)."
+    fi
+
+    tracked="$(git -C "$FACTORY_WT" status --porcelain --untracked-files=no)" ||
+        abort "cannot read the status of the factory worktree at $FACTORY_WT"
+    [ -z "$tracked" ] ||
+        abort "factory worktree $FACTORY_WT has uncommitted changes to tracked files; inspect it there:
+$tracked"
+    out="$(git -C "$FACTORY_WT" checkout --detach origin/main 2>&1)" ||
+        abort "cannot move the factory worktree to origin/main: $out"
+    untracked="$(git -C "$FACTORY_WT" status --porcelain --untracked-files=normal |
+        grep '^??' || true)"
+    if [ -n "$untracked" ]; then
+        log "WARNING: untracked files in the factory worktree (ignored by the run):
+$untracked"
+    fi
+    log "Factory worktree at origin/main ($(git -C "$FACTORY_WT" rev-parse --short HEAD))."
 }
 
-sync_main() {
-    git fetch origin main >/dev/null 2>&1 || abort "git fetch origin main failed"
-    git merge --ff-only origin/main >/dev/null 2>&1 ||
-        abort "main cannot be fast-forwarded to origin/main; a human needs to look"
-}
-
-check_checkout
+# A dry run changes nothing, so it must also work on a dirty or
+# non-main checkout -- it is the tool for diagnosing exactly that.
+if [ "$DRY_RUN" -eq 0 ]; then
+    prepare_factory_worktree
+fi
 gh auth status >/dev/null 2>&1 || abort "gh is not logged in"
 REPO_SLUG="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)"
 
@@ -512,7 +569,7 @@ run_one_issue() {
 
     RUN_LOG="$REPO/log/factory-run-$(date '+%Y%m%d-%H%M%S').log"
     log "Starting opencode run for #$ISSUE_N (timeout ${TIMEOUT}s, log: $RUN_LOG)"
-    timeout -k 60s "$TIMEOUT" opencode run --auto --dir "$REPO" "$(cat "$PROMPT_FILE")" \
+    timeout -k 60s "$TIMEOUT" opencode run --auto --dir "$FACTORY_WT" "$(cat "$PROMPT_FILE")" \
         >"$RUN_LOG" 2>&1
     RUN_RC=$?
     log "opencode run exited with $RUN_RC"
@@ -580,9 +637,7 @@ while :; do
         break
     fi
 
-    check_checkout
-    sync_main
-    log "main is up to date with origin/main ($(git rev-parse --short HEAD))"
+    prepare_factory_worktree
 
     pick_issue
     if [ -z "${PICK:-}" ]; then

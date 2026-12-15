@@ -92,10 +92,15 @@ not the calendar. `FACTORY_MAX_ISSUES` caps a run when needed (default: no
 cap). It picks deterministically — the oldest open `ready` issue with
 `risk:low` or `risk:medium`, never `risk:high`, never `needs-human`, never
 one with an open PR already carrying `Fixes #<n>` — and does nothing when
-the queue is empty. A lockfile allows one run at a time, the run refuses a
-dirty tree or a checkout that is not on an up-to-date `main` (re-checked and
-re-fast-forwarded before every issue), and each agent run is capped at
-three hours.
+the queue is empty. A lockfile allows one run at a time, and each agent run
+is capped at three hours. The agent never runs from the checkout the
+script was started in: before every issue the script moves a dedicated
+factory worktree — `hsh-factory` next to the main checkout, detached at
+`origin/main` (`FACTORY_WORKTREE` overrides the path) — to `origin/main`
+and runs the agent there, so the branch or uncommitted work an interactive
+session left in the main checkout cannot block the 07:00 run. Do not work
+in the factory worktree by hand; uncommitted changes to tracked files
+there abort the run. Untracked files anywhere only warn.
 
 An issue blocked by the one just merged joins the same run: the script
 promotes dependents synchronously on every confirmed close — every blocker
@@ -136,7 +141,9 @@ queued issue into `needs-human`. To retry a handed-over issue: remove
 `Fixes #<n>` and needs nothing.
 
 Manual runs: `scripts/daily-factory.sh --dry-run` reports the queue in pick
-order and the prompt for the first issue without changing anything;
+order and the prompt for the first issue without changing anything — no
+fetch, no worktree creation, and it works whatever state the checkout is
+in, which makes it the tool for diagnosing a checkout the run refuses;
 `--issue <n>` runs a specific open issue once, without looping.
 Logs land in `log/factory-daily.log` and `log/factory-run-<timestamp>.log`
 on the host. The installed entry (the shell opens the redirect before the
