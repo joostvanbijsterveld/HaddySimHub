@@ -294,8 +294,19 @@ Rules that override the skills where they conflict:
   cargo deny check and cargo audit. The PR's required Windows CI check
   `Rust tests` still gates the merge: it is the only place the Windows
   code paths compile. Claim only results you actually saw.
+- Dashboard-layout eye gate: exception to the stop-at-gate rule above.
+  Capture before/after demo screenshots with
+  `scripts/capture-dashboard.sh` (after = this worktree, before = the
+  merge-base with `origin/main` in a detached worktree, same `--demo`),
+  view them, and continue to `land` so the PR exists with the captures
+  embedded via the `pr-<pr>-evidence` branch; then stop at that open PR —
+  the eye gate happens there. If the host tools are missing, the script
+  fails naming them and the PR body says "Not captured: <reason>".
 - Land only when the reclassified risk (the diff wins over the label) is
-  low or medium AND `gh pr checks <n> --required --watch` is green. High
+  low or medium AND `gh pr checks <n> --required --watch` is green. (This
+  bullet governs the merge/arm step after `land` has created the PR; the
+  eye-gate exception above continues to `land` first, then stops at the
+  open PR without waiting for CI.) High
   risk, a red or still-pending required check, a plan that splits, open
   `assumed` decisions, a dashboard-layout eye gate, or any change of
   course: stop there (open PR left open when one exists) and report.

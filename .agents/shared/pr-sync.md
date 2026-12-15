@@ -49,7 +49,11 @@ caused (`gh pr update-branch`, below):
    the old.** Stale means: a claim the diff no longer supports (scope
    removed or changed by a later fix or by the base merge), a "Verified"
    result from an earlier head, or one not run on this head, a decision
-   or open question a later commit settled.
+   or open question a later commit settled. Embedded before/after
+   screenshots go stale the same way when the fix, the base merge, or an
+   `update-branch` touched dashboard/window files after they were
+   captured: recapture them per the `land` skill's screenshots procedure
+   (or replace the section with "Not captured: <reason>").
 4. **Apply with `gh pr edit <n> --body-file …`, without asking** — the
    pre-agreed exception (`land` step 4, `watch-pr` goal). Nothing stale
    → leave the body untouched. Either way, report which: "PR body

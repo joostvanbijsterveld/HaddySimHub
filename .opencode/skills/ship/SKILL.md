@@ -28,9 +28,11 @@ Run each phase by reading and following that skill's `SKILL.md` in `.opencode/sk
 3. **Implement** — run `implement` on the plan file.
    Gate: stop when its report has new failures, verifier items still blocking, or review-pass findings still open at critical or high.
 4. **Dashboard check** — only for a high-risk change that alters the window or the layout, or when the user asked to see a medium-risk dashboard change.
-   - Start the app from the worktree with the demo data for the dashboard the change affects: `cargo run -p simhub-app -- --no-update --demo race` (also `rally`, `truck`, `flight`). Check the window at 1680×1050.
-   - Compare against the base when the change should leave the dashboard as it is: run the same demo on the base commit and compare labels, values, units and layout by eye. There is no screenshot harness in this repository; say when a difference is intended.
-   - Ask once: **Looks right** (Recommended) or **Change** (the user says what). A change within the plan's goal → make it with the rules of `implement` step 2, re-run the affected tests, and show it again. A change outside the goal → a follow-up, not this PR.
+   - Capture before/after screenshots of the affected dashboard (`race`, `rally`, `truck` or `flight`) on the same demo data with `scripts/capture-dashboard.sh --demo <kind> --output <png> --dir <worktree>` (own Xvfb, 1680×1050; `--bin` skips the build). Name the outputs `<kind>-before.png` and `<kind>-after.png` and name both paths in the report — `land` embeds exactly those files. After = the worktree; before = a detached worktree at `<base>` = the merge-base of the worktree branch with `origin/main` (`git worktree add --detach <tmp> <base>`), removed again after the capture. View both PNGs with the read tool and compare labels, values, units and layout; say when a difference is intended. One pair per affected dashboard: a shared component (header, metric cards) changes every dashboard, so capture each kind it can change — or name in the report the kind(s) judged representative and why.
+   - If the capture script fails, the report's Dashboard check line says `not captured: <reason>` and `land` writes the same in the PR; a live fallback (next bullet) is only for a host with a real display. Never present a PR as captured when it is not.
+   - Where bash/Xvfb is unavailable (a Windows interactive host), start the app live instead: `cargo run -p simhub-app -- --no-update --demo <kind>`. Check the window at 1680×1050.
+   - Interactive: show the user both captures (or the live window) and ask once: **Looks right** (Recommended) or **Change** (the user says what). A change within the plan's goal → make it with the rules of `implement` step 2, re-run the affected tests, capture again, and ask again. A change outside the goal → a follow-up, not this PR.
+   - Unattended (a scheduled or background run — nobody to ask): do not stop here. Capture, continue to phase 5, and stop at `land`'s open PR; the eye gate happens there, with the screenshots embedded.
    - Stop the app when the check is done.
    - A dashboard value that the converter tests cover needs no eye gate; a layout change does.
 5. **Land** — run `land`. Low and medium risk arm auto-merge and merge themselves once the required check is green; high risk stops at the open PR and hands over to `watch-pr`.
@@ -51,7 +53,7 @@ After phase 5, or at the gate where the run ended:
 - Analysis: <path | skipped — cause known>
 - Plan: <path> — <n steps>; size: <files, crates, lines>; assumptions: <list | none>
 - Implement: <worktree, branch>; checks: <result>; verifier: <result>; review passes: <result>
-- Dashboard check: <looks right | changed: what | same as the base demo | skipped — no layout change | by hand: why>
+- Dashboard check: <looks right | changed: what | same as the base demo | captured before/after (<paths>) | not captured: <reason> | live eyeball: why | skipped — no layout change>
 - Landing: <auto-merge armed | merged | PR waiting: why | skipped: why>
 - Worktrees: <the sweep line from `.agents/shared/worktree.md`>
 - Stopped for: <the open question | none>
