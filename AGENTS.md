@@ -105,7 +105,10 @@ compile the app, so install them on demand.
   the queue is empty, a token limit hits, or a failure stops the loop; an
   issue still open after its ship is handed back with a comment, `ready`
   removed and `needs-human` added, and dependents unblocked by a merge are
-  promoted and picked up in the same run. See
+  promoted and picked up in the same run. The agent runs from a dedicated
+  factory worktree (`hsh-factory`, detached at `origin/main`), never from
+  the interactive checkout, whose branch or uncommitted work must not
+  block the run. See
   [`docs/factory.md`](./docs/factory.md#the-daily-run).
 
 ## Do Not
