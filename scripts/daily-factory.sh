@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Daily factory run: drain the ready queue, unattended.
 #
-# Installed on the Linux host "storthoop" as a user cron job at 07:00
-# and 19:00 Europe/Amsterdam (see docs/factory.md, "The daily run"). Flow:
+# Installed on the Linux host "storthoop" as a user cron job (the schedule
+# is host-local crontab config; see docs/factory.md, "The daily run"). Flow:
 #
 #   1. Prepare the dedicated factory worktree (detached at
 #      origin/main, next to the main checkout; see

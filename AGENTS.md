@@ -101,8 +101,7 @@ compile the app, so install them on demand.
   [`docs/live-verification.md`](./docs/live-verification.md). Remove an entry once
   a session has settled it.
 - **Daily run**: `scripts/daily-factory.sh` drains the `ready` low/medium
-  queue twice a day (07:00 and 19:00) on the Linux host — one issue per agent
-  invocation until
+  queue from cron on the Linux host — one issue per agent invocation until
   the queue is empty, a token limit hits, or a failure stops the loop; an
   issue still open after its ship is handed back with a comment, `ready`
   removed and `needs-human` added, and dependents unblocked by a merge are
@@ -111,6 +110,9 @@ compile the app, so install them on demand.
   the interactive checkout, whose branch or uncommitted work must not
   block the run. See
   [`docs/factory.md`](./docs/factory.md#the-daily-run).
+- **Host schedules are not documentation**: cron times live in the host
+  crontab only; docs and comments say a job runs from cron, never the
+  specific times, so a schedule change needs no docs change.
 
 ## Do Not
 

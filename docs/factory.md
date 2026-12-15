@@ -84,8 +84,8 @@ they do not block the merge. The agent does not wait for CI inside the session.
 ## The daily run
 
 Unattended, from the Linux host: `scripts/daily-factory.sh` runs from cron
-at 07:00 and 19:00 Europe/Amsterdam and drains the queue — it carries issues
-through `ship` one at a time (each agent invocation still ships exactly one issue)
+and drains the queue — it carries issues through `ship` one at a time (each
+agent invocation still ships exactly one issue)
 until no eligible issue remains, a token/usage limit stops it, or a failure
 looks systemic. There is no per-day count: the token budget is the limit,
 not the calendar. `FACTORY_MAX_ISSUES` caps a run when needed (default: no
@@ -147,10 +147,11 @@ in, which makes it the tool for diagnosing a checkout the run refuses;
 `--issue <n>` runs a specific open issue once, without looping.
 Logs land in `log/factory-daily.log` and `log/factory-run-<timestamp>.log`
 on the host. The installed entry (the shell opens the redirect before the
-script runs, so `log/` must exist on the host) is:
+script runs, so `log/` must exist on the host) is — the schedule fields
+are host-local crontab config and are not tracked here:
 
 ```
-0 7,19 * * * TZ=Europe/Amsterdam HOME=/home/joost PATH=/home/joost/.opencode/bin:/home/joost/.local/bin:/usr/local/bin:/usr/bin:/bin /home/joost/HaddySimHub/scripts/daily-factory.sh 2>>/home/joost/HaddySimHub/log/factory-cron.err # haddysimhub-factory
+TZ=Europe/Amsterdam HOME=/home/joost PATH=/home/joost/.opencode/bin:/home/joost/.local/bin:/usr/local/bin:/usr/bin:/bin /home/joost/HaddySimHub/scripts/daily-factory.sh 2>>/home/joost/HaddySimHub/log/factory-cron.err # haddysimhub-factory
 ```
 
 ## Always stops for you
