@@ -84,7 +84,7 @@ they do not block the merge. The agent does not wait for CI inside the session.
 ## The daily run
 
 Unattended, from the Linux host: `scripts/daily-factory.sh` runs from cron
-at 09:00 and 19:00 Europe/Amsterdam and drains the queue — it carries issues
+at 07:00 and 19:00 Europe/Amsterdam and drains the queue — it carries issues
 through `ship` one at a time (each agent invocation still ships exactly one issue)
 until no eligible issue remains, a token/usage limit stops it, or a failure
 looks systemic. There is no per-day count: the token budget is the limit,
@@ -150,7 +150,7 @@ on the host. The installed entry (the shell opens the redirect before the
 script runs, so `log/` must exist on the host) is:
 
 ```
-0 9,19 * * * TZ=Europe/Amsterdam HOME=/home/joost PATH=/home/joost/.opencode/bin:/home/joost/.local/bin:/usr/local/bin:/usr/bin:/bin /home/joost/HaddySimHub/scripts/daily-factory.sh 2>>/home/joost/HaddySimHub/log/factory-cron.err # haddysimhub-factory
+0 7,19 * * * TZ=Europe/Amsterdam HOME=/home/joost PATH=/home/joost/.opencode/bin:/home/joost/.local/bin:/usr/local/bin:/usr/bin:/bin /home/joost/HaddySimHub/scripts/daily-factory.sh 2>>/home/joost/HaddySimHub/log/factory-cron.err # haddysimhub-factory
 ```
 
 ## Always stops for you
