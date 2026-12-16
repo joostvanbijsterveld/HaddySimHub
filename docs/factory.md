@@ -73,7 +73,7 @@ unless the user already approved that plan in this session.
    change;
 4. open the PR with `Fixes #<n>`, in the shape of
    `.github/pull_request_template.md` (Issue, Risk, What and why, Verified,
-   Notes);
+   Screenshots, Notes);
 5. arm auto-merge with `gh pr merge --squash --auto`; GitHub squash-merges when
    `Rust tests` is green. The session reports and ends; the next run verifies the
    merge and the issue close.
@@ -84,18 +84,23 @@ they do not block the merge. The agent does not wait for CI inside the session.
 ## The daily run
 
 Unattended, from the Linux host: `scripts/daily-factory.sh` runs from cron
-at 07:00 Europe/Amsterdam and drains the queue — it carries issues through
-`ship` one at a time (each agent invocation still ships exactly one issue)
+and drains the queue — it carries issues through `ship` one at a time (each
+agent invocation still ships exactly one issue)
 until no eligible issue remains, a token/usage limit stops it, or a failure
 looks systemic. There is no per-day count: the token budget is the limit,
 not the calendar. `FACTORY_MAX_ISSUES` caps a run when needed (default: no
 cap). It picks deterministically — the oldest open `ready` issue with
 `risk:low` or `risk:medium`, never `risk:high`, never `needs-human`, never
 one with an open PR already carrying `Fixes #<n>` — and does nothing when
-the queue is empty. A lockfile allows one run at a time, the run refuses a
-dirty tree or a checkout that is not on an up-to-date `main` (re-checked and
-re-fast-forwarded before every issue), and each agent run is capped at
-three hours.
+the queue is empty. A lockfile allows one run at a time, and each agent run
+is capped at three hours. The agent never runs from the checkout the
+script was started in: before every issue the script moves a dedicated
+factory worktree — `hsh-factory` next to the main checkout, detached at
+`origin/main` (`FACTORY_WORKTREE` overrides the path) — to `origin/main`
+and runs the agent there, so the branch or uncommitted work an interactive
+session left in the main checkout cannot block a scheduled run. Do not work
+in the factory worktree by hand; uncommitted changes to tracked files
+there abort the run. Untracked files anywhere only warn.
 
 An issue blocked by the one just merged joins the same run: the script
 promotes dependents synchronously on every confirmed close — every blocker
@@ -115,7 +120,14 @@ has the pinned Rust toolchain plus a system C toolchain and `pkg-config`
 on Linux (game acquisition is stubbed off Windows; the runtime target is
 still Windows), so the run executes the usual local checks — and the required
 Windows CI check `Rust tests` on the PR still gates the merge, as the only
-place the Windows code paths compile.
+place the Windows code paths compile. A dashboard-layout change that reaches
+the dashboard check (which classifies from the implemented diff — a label
+says `risk:medium`, the diff makes it high — or via `land`'s standalone
+fallback; the queue itself never picks `risk:high`) also gets before/after demo screenshots,
+captured unattended by `scripts/capture-dashboard.sh` on its own Xvfb
+display (1680x1050, Linux fonts) and embedded in the PR from the
+`pr-<pr>-evidence` branch; they inform the human eye gate at the open PR,
+they do not replace it.
 
 When a ship ends with the issue still open — a gate, an open PR at high
 risk, a failure, a timeout — the script, not the agent, comments on the
@@ -129,14 +141,17 @@ queued issue into `needs-human`. To retry a handed-over issue: remove
 `Fixes #<n>` and needs nothing.
 
 Manual runs: `scripts/daily-factory.sh --dry-run` reports the queue in pick
-order and the prompt for the first issue without changing anything;
+order and the prompt for the first issue without changing anything — no
+fetch, no worktree creation, and it works whatever state the checkout is
+in, which makes it the tool for diagnosing a checkout the run refuses;
 `--issue <n>` runs a specific open issue once, without looping.
 Logs land in `log/factory-daily.log` and `log/factory-run-<timestamp>.log`
 on the host. The installed entry (the shell opens the redirect before the
-script runs, so `log/` must exist on the host) is:
+script runs, so `log/` must exist on the host) is — the schedule fields
+are host-local crontab config and are not tracked here:
 
 ```
-0 7 * * * TZ=Europe/Amsterdam HOME=/home/joost PATH=/home/joost/.opencode/bin:/home/joost/.local/bin:/usr/local/bin:/usr/bin:/bin /home/joost/HaddySimHub/scripts/daily-factory.sh 2>>/home/joost/HaddySimHub/log/factory-cron.err # haddysimhub-factory
+TZ=Europe/Amsterdam HOME=/home/joost PATH=/home/joost/.opencode/bin:/home/joost/.local/bin:/usr/local/bin:/usr/bin:/bin /home/joost/HaddySimHub/scripts/daily-factory.sh 2>>/home/joost/HaddySimHub/log/factory-cron.err # haddysimhub-factory
 ```
 
 ## Always stops for you

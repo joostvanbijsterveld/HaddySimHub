@@ -1,6 +1,5 @@
 name: Change
 description: A small change the factory can carry to main — one behaviour in one place.
-title: ""
 body:
   - type: markdown
     attributes:

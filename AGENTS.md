@@ -38,7 +38,10 @@ compile the app, so install them on demand.
   features that run bindgen.
 - Linux development host (Ubuntu): `sudo apt-get install -y build-essential
   pkg-config libfontconfig-dev` plus `rustup` for the pinned toolchain
-  (`rust-toolchain.toml`). `build-essential` provides the `cc` that `ring` compiles
+  (`rust-toolchain.toml`). The unattended factory's dashboard captures
+  additionally need `sudo apt-get install -y xvfb x11-apps ffmpeg
+  libxkbcommon-x11-0` (the capture script names the missing tools when
+  they are absent). `build-essential` provides the `cc` that `ring` compiles
   with and that rustc links through; `pkg-config` and `libfontconfig-dev` are what
   Slint's fontconfig probe needs — every other `*-sys` crate here dlopens at runtime
   or is `cfg`'d out, so no further `-dev` packages are required. There are no
@@ -98,12 +101,18 @@ compile the app, so install them on demand.
   [`docs/live-verification.md`](./docs/live-verification.md). Remove an entry once
   a session has settled it.
 - **Daily run**: `scripts/daily-factory.sh` drains the `ready` low/medium
-  queue from 07:00 on the Linux host — one issue per agent invocation until
+  queue from cron on the Linux host — one issue per agent invocation until
   the queue is empty, a token limit hits, or a failure stops the loop; an
   issue still open after its ship is handed back with a comment, `ready`
   removed and `needs-human` added, and dependents unblocked by a merge are
-  promoted and picked up in the same run. See
+  promoted and picked up in the same run. The agent runs from a dedicated
+  factory worktree (`hsh-factory`, detached at `origin/main`), never from
+  the interactive checkout, whose branch or uncommitted work must not
+  block the run. See
   [`docs/factory.md`](./docs/factory.md#the-daily-run).
+- **Host schedules are not documentation**: cron times live in the host
+  crontab only; docs and comments say a job runs from cron, never the
+  specific times, so a schedule change needs no docs change.
 
 ## Do Not
 

@@ -72,6 +72,9 @@ low | medium | high — <why>
 ## Verified
 - `<command>` → <actual result from step 1>
 
+## Screenshots
+Before/after on the same demo data, embedded from the evidence branch (see below). Remove this section when nothing visual changed; when a layout change could not be captured, write "Not captured: <reason>" here instead.
+
 ## Notes
 <saved config, telemetry offset, known limitation — or "None">
 ```
@@ -80,6 +83,8 @@ Before creating the PR — or updating its body after a push, per `.agents/share
 - Every claim in it ("fixed width", "normalises X", "covers Y") is visible in the diff. A claim the diff doesn't support is removed or the code is fixed first.
 - Every result under "Verified" is output from checks you saw this session on the pushed head. A check that didn't run on this head is written as **not run**.
 - No promise of later work on the PR ("results follow in a comment") unless it is done before this skill ends.
+
+**Screenshots for a layout/UI change.** `ship` phase 4 captures `<kind>-before.png` and `<kind>-after.png` with `scripts/capture-dashboard.sh` (after changing that script, run `scripts/test-capture-dashboard.sh`). Standalone `land` (no ship phase 4 ran): if the diff is a layout/UI change, capture them now the same way, or write "Not captured: <reason>". A `watch-pr` fix that changes the layout, a step-2 base merge, or a `gh pr update-branch` after capture likewise invalidates the embedded pair when dashboard/window files changed since: recapture and update the evidence branch and body, or replace the section with "Not captured: <reason>". The PNGs never land on the PR branch or `main`. After the PR exists (`<pr>` = the PR number, and it names the branch), push them to `pr-<pr>-evidence` under `screenshots/`: create the branch in a throwaway repo (`git init`, `git remote add origin <repo-url>`, `mkdir screenshots`, copy the PNGs in, commit, `git push origin HEAD:pr-<pr>-evidence`) or reuse it (clone `--branch pr-<pr>-evidence` into a throwaway dir, replace the same-named PNGs under `screenshots/`, commit, push `HEAD:pr-<pr>-evidence` — a fast-forward, never a force-push); delete the throwaway dir either way. If the create push is rejected because `pr-<pr>-evidence` already exists, retry via the reuse path before falling back. The evidence commit SHA (`git rev-parse HEAD` in that repo) is what the raw URLs pin; when `ship` captured only representative dashboard kind(s), the Screenshots text names which dashboard(s) are shown. Then update the PR body (pr-sync after-half) with labelled Before/After embeds at `https://raw.githubusercontent.com/<owner>/<repo>/<evidence-sha>/screenshots/<kind>-before.png` (and `-after`). If the push fails, correct the section to "Not captured: <reason>" — never leave the placeholder claiming embeds that are not there. The screenshots are evidence for the human eye gate; they never turn a high-risk layout PR mergeable by the agent.
 
 ## 5. Land
 
