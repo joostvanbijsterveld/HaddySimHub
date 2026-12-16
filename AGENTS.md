@@ -77,6 +77,7 @@ compile the app, so install them on demand.
 ## Git & Pull Requests
 
 - `main` is a protected branch. Direct pushes are rejected — land changes via a pull request.
+- Write GitHub issues in English.
 - Required status check: **Rust tests** (defined in `.github/workflows/ci.yml`).
   The `Rust quality` and `Coverage` jobs run on every pull request too.
 - Admin enforcement is on (`enforce_admins`), so even `gh pr merge --admin` still requires green checks. Auto-merge is not enabled for this repository.
