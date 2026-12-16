@@ -2,7 +2,9 @@ use crate::coach::audio::{AudioBackend, AudioOutput, NoopAudioBackend};
 use crate::coach::corner_segmenter::CornerSegmenter;
 use crate::coach::racing_line::{RacingLineEvaluator, ReferenceStore};
 use crate::coach::trail_brake::TrailBrakeEvaluator;
-use crate::coach::types::{CoachMode, CoachingEvent, CornerTrace, DeliveryMode, TelemetrySample};
+use crate::coach::types::{
+    CoachMode, CoachingEvent, CornerTrace, DeliveryMode, EarconCue, TelemetrySample,
+};
 use std::collections::HashMap;
 
 /// Main orchestrator: feed samples in, get coaching events out.
@@ -106,11 +108,11 @@ impl<B: AudioBackend> CoachEngine<B> {
     }
 
     /// Pump one queued audio message (non-blocking, caller-controlled).
-    pub fn pump_audio(&mut self) -> Result<Option<String>, String> {
+    pub fn pump_audio(&mut self) -> Result<Option<EarconCue>, String> {
         if self.mode.is_muted() {
             return Ok(None);
         }
-        Ok(self.audio.pump()?.map(|m| m.text))
+        Ok(self.audio.pump()?.map(|m| m.cue))
     }
 
     fn accepts_sample(&self, sample: &TelemetrySample) -> bool {
@@ -145,8 +147,7 @@ impl<B: AudioBackend> CoachEngine<B> {
                     "{}:{}:{:?}",
                     self.current_track, event.corner_index, event.rule_id
                 );
-                self.audio
-                    .enqueue(event.priority, key, event.spoken_text.clone());
+                self.audio.enqueue(event.priority, key, event.cue);
                 self.last_spoken_lap
                     .insert((event.corner_index, event.rule_id), self.current_lap);
             }
@@ -180,11 +181,11 @@ mod tests {
 
     #[derive(Default)]
     struct RecordingBackend {
-        spoken: Vec<String>,
+        played: Vec<EarconCue>,
     }
     impl AudioBackend for RecordingBackend {
-        fn speak(&mut self, text: &str) -> Result<(), String> {
-            self.spoken.push(text.to_string());
+        fn play_clip(&mut self, cue: EarconCue) -> Result<(), String> {
+            self.played.push(cue);
             Ok(())
         }
     }
@@ -453,10 +454,13 @@ mod tests {
         let mut engine = CoachEngine::with_backend(RecordingBackend::default());
         let _ = drive_corner(&mut engine, 1, true);
         let mut spoken_count = 0;
-        while engine.pump_audio().unwrap().is_some() {
+        let mut played_cues = Vec::new();
+        while let Some(cue) = engine.pump_audio().unwrap() {
             spoken_count += 1;
+            played_cues.push(cue);
         }
         assert!(spoken_count >= 1, "first lap should produce a live cue");
+        assert!(played_cues.contains(&EarconCue::BrakeError));
 
         let _ = drive_corner(&mut engine, 2, true);
         let mut spoken_count_lap2 = 0;
