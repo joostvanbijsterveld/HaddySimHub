@@ -61,7 +61,7 @@ jobs:
             if [ "${unblocked}" = "true" ] && [ "${risk_count}" -eq 1 ]; then
               if [ "${has_ready}" = "false" ]; then
                 echo "Promoting #${dep} to ready (all blockers completed, risk label present)."
-                gh issue edit "${dep}" --add-label ready
+                gh issue edit "${dep}" --repo "${GITHUB_REPOSITORY}" --add-label ready
               else
                 echo "#${dep} is already ready."
               fi
@@ -71,7 +71,7 @@ jobs:
               fi
               if [ "${has_ready}" = "true" ]; then
                 echo "Removing ready from #${dep} (a blocker is open or not completed)."
-                gh issue edit "${dep}" --remove-label ready
+                gh issue edit "${dep}" --repo "${GITHUB_REPOSITORY}" --remove-label ready
               else
                 echo "#${dep} stays unready."
               fi
