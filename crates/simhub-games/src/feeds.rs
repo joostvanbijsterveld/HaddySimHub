@@ -5,7 +5,9 @@ use crate::Feed;
 use simhub_convert as convert;
 use simhub_model::DisplayUpdate;
 use simhub_telemetry::shm::SharedMemoryPage;
-use simhub_telemetry::{ac, acc, acrally, dirt2, ets, forza, iracing, msfs};
+#[cfg(windows)]
+use simhub_telemetry::{ac, acc, iracing};
+use simhub_telemetry::{acrally, dirt2, ets, forza, msfs};
 use std::io;
 use std::time::Duration;
 
@@ -233,9 +235,41 @@ pub fn msfs(feed: &Feed) {
 
 // ------------------------------------------------------------ simetry
 
+/// Off Windows, simetry's shared-memory pages do not exist, so these feeds
+/// stay in the not-running retry loop, like a game that never starts. The
+/// byte decoders still build and test on Linux for development.
+#[cfg(not(windows))]
+fn unavailable(feed: &Feed, what: &str) {
+    let mut misses = Misses::new();
+    let error = io::Error::new(
+        io::ErrorKind::Unsupported,
+        "simetry shared memory is Windows-only",
+    );
+    while !feed.stopped() {
+        misses.missed(feed, what, &error);
+        feed.sleep(RETRY_DELAY);
+    }
+}
+
+#[cfg(not(windows))]
+pub fn ac(feed: &Feed) {
+    unavailable(feed, "shared memory");
+}
+
+#[cfg(not(windows))]
+pub fn acc(feed: &Feed) {
+    unavailable(feed, "shared memory");
+}
+
+#[cfg(not(windows))]
+pub fn iracing(feed: &Feed) {
+    unavailable(feed, "iRacing SDK");
+}
+
 /// Runs an async feed on a runtime of this thread, ending it when the feed is
 /// stopped. simetry's clients await between reads, so dropping the future at
 /// that point is a clean stop.
+#[cfg(windows)]
 fn run_async<F: Future<Output = ()>>(feed: &Feed, work: F) {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_time()
@@ -264,6 +298,7 @@ fn run_async<F: Future<Output = ()>>(feed: &Feed, work: F) {
     });
 }
 
+#[cfg(windows)]
 pub fn ac(feed: &Feed) {
     use simetry::assetto_corsa::Client;
     run_async(feed, async {
@@ -280,6 +315,7 @@ pub fn ac(feed: &Feed) {
     });
 }
 
+#[cfg(windows)]
 pub fn acc(feed: &Feed) {
     use simetry::assetto_corsa_competizione::Client;
     run_async(feed, async {
@@ -337,6 +373,7 @@ pub fn acc(feed: &Feed) {
     });
 }
 
+#[cfg(windows)]
 pub fn iracing(feed: &Feed) {
     run_async(feed, async {
         let mut converter = convert::iracing::IRacingConverter::new();

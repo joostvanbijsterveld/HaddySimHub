@@ -406,7 +406,7 @@ fn truck(data: &TruckData) -> DashboardSnapshot {
             if data.time_remaining != 0 {
                 format!(
                     "{} / {} km{arrival}",
-                    timespan(data.time_remaining as i64),
+                    timespan_with_irl(data.time_remaining as i64, data.time_remaining_irl as i64),
                     nl(data.distance_remaining)
                 )
             } else {
@@ -418,7 +418,10 @@ fn truck(data: &TruckData) -> DashboardSnapshot {
             ..metric(
                 "Volgend rustmoment",
                 if data.rest_time_remaining != 0 {
-                    timespan(data.rest_time_remaining as i64)
+                    timespan_with_irl(
+                        data.rest_time_remaining as i64,
+                        data.rest_time_remaining_irl as i64,
+                    )
                 } else {
                     "-".into()
                 },
@@ -431,7 +434,7 @@ fn truck(data: &TruckData) -> DashboardSnapshot {
         metric(
             "Deadline",
             if data.job_time_remaining != 0 {
-                timespan(data.job_time_remaining)
+                timespan_with_irl(data.job_time_remaining, data.job_time_remaining_irl)
             } else {
                 "-".into()
             },
@@ -598,6 +601,25 @@ fn or_dash(value: &str) -> String {
 /// Minutes as `h:mm`.
 fn timespan(minutes: i64) -> String {
     format!("{}:{:02}", minutes / 60, (minutes % 60).abs())
+}
+
+/// Game-time span followed by the same span in real time, in parentheses.
+/// A real-time value that rounds to zero while the countdown still runs
+/// reads "<1 min" rather than a bare zero. An implausible real-time value
+/// (a broken world scale upstream can negate or saturate it) shows the
+/// game span alone rather than an absurd duration.
+fn timespan_with_irl(game_minutes: i64, irl_minutes: i64) -> String {
+    if irl_minutes < 0 || irl_minutes > game_minutes {
+        return timespan(game_minutes);
+    }
+    let irl = if irl_minutes == 0 {
+        "<1 min".to_string()
+    } else if irl_minutes < 60 {
+        format!("{irl_minutes} min")
+    } else {
+        timespan(irl_minutes)
+    };
+    format!("{} ({irl})", timespan(game_minutes))
 }
 
 /// Minutes since the start of the game as a time of day.
@@ -1251,6 +1273,192 @@ mod tests {
             "Geen trailer gekoppeld"
         );
         assert_eq!(snapshot.footer_metrics.len(), 14);
+    }
+
+    #[test]
+    fn truck_shows_real_time_in_parentheses_after_game_time() {
+        let snapshot = truck(&TruckData {
+            time_remaining: 60,
+            time_remaining_irl: 3,
+            distance_remaining: 100.0,
+            ..TruckData::default()
+        });
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Resterend").value,
+            "1:00 (3 min) / 100 km → aankomst 01:00"
+        );
+
+        let rest = truck(&TruckData {
+            time_remaining: 300,
+            time_remaining_irl: 15,
+            rest_time_remaining: 200,
+            rest_time_remaining_irl: 10,
+            ..TruckData::default()
+        });
+        let rest_metric = find(&rest.groups_top[0].metrics, "Volgend rustmoment");
+        assert_eq!(rest_metric.value, "3:20 (10 min)");
+        assert!(rest_metric.critical);
+
+        let job = truck(&TruckData {
+            job_time_remaining: 400,
+            job_time_remaining_irl: 20,
+            ..TruckData::default()
+        });
+        assert_eq!(
+            find(&job.groups_top[1].metrics, "Deadline").value,
+            "6:40 (20 min)"
+        );
+    }
+
+    #[test]
+    fn a_running_countdown_that_rounds_to_zero_real_minutes_shows_under_one_minute() {
+        let snapshot = truck(&TruckData {
+            time_remaining: 5,
+            rest_time_remaining: 5,
+            job_time_remaining: 5,
+            ..TruckData::default()
+        });
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Resterend").value,
+            "0:05 (<1 min) / 0 km → aankomst 00:05"
+        );
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Volgend rustmoment").value,
+            "0:05 (<1 min)"
+        );
+        assert_eq!(
+            find(&snapshot.groups_top[1].metrics, "Deadline").value,
+            "0:05 (<1 min)"
+        );
+    }
+
+    #[test]
+    fn ninety_real_minutes_are_shown_as_an_hour_timespan_in_parentheses() {
+        let snapshot = truck(&TruckData {
+            time_remaining: 1800,
+            time_remaining_irl: 90,
+            rest_time_remaining: 1800,
+            rest_time_remaining_irl: 90,
+            job_time_remaining: 1800,
+            job_time_remaining_irl: 90,
+            ..TruckData::default()
+        });
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Resterend").value,
+            "30:00 (1:30) / 0 km → aankomst 06:00"
+        );
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Volgend rustmoment").value,
+            "30:00 (1:30)"
+        );
+        assert_eq!(
+            find(&snapshot.groups_top[1].metrics, "Deadline").value,
+            "30:00 (1:30)"
+        );
+    }
+
+    #[test]
+    fn truck_without_countdowns_shows_dashes_without_parentheses() {
+        let snapshot = truck(&TruckData::default());
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Resterend").value,
+            "-"
+        );
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Volgend rustmoment").value,
+            "-"
+        );
+        assert_eq!(find(&snapshot.groups_top[1].metrics, "Deadline").value, "-");
+    }
+
+    #[test]
+    fn the_rest_warning_compares_game_times_not_real_times() {
+        let rest_first_in_game = truck(&TruckData {
+            time_remaining: 300,
+            time_remaining_irl: 3,
+            rest_time_remaining: 200,
+            rest_time_remaining_irl: 10,
+            ..TruckData::default()
+        });
+        assert!(
+            find(
+                &rest_first_in_game.groups_top[0].metrics,
+                "Volgend rustmoment"
+            )
+            .critical
+        );
+
+        let rest_first_in_real_time_only = truck(&TruckData {
+            time_remaining: 200,
+            time_remaining_irl: 20,
+            rest_time_remaining: 300,
+            rest_time_remaining_irl: 5,
+            ..TruckData::default()
+        });
+        assert!(
+            !find(
+                &rest_first_in_real_time_only.groups_top[0].metrics,
+                "Volgend rustmoment"
+            )
+            .critical
+        );
+    }
+
+    #[test]
+    fn fifty_nine_real_minutes_stay_minutes_and_sixty_become_an_hour_timespan() {
+        let snapshot = truck(&TruckData {
+            time_remaining: 1200,
+            time_remaining_irl: 59,
+            rest_time_remaining: 1200,
+            rest_time_remaining_irl: 60,
+            ..TruckData::default()
+        });
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Resterend").value,
+            "20:00 (59 min) / 0 km → aankomst 20:00"
+        );
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Volgend rustmoment").value,
+            "20:00 (1:00)"
+        );
+    }
+
+    #[test]
+    fn an_implausible_real_time_is_hidden_behind_the_game_time_alone() {
+        let snapshot = truck(&TruckData {
+            time_remaining: 60,
+            time_remaining_irl: -3,
+            rest_time_remaining: 200,
+            rest_time_remaining_irl: 201,
+            job_time_remaining: 400,
+            job_time_remaining_irl: i64::MAX,
+            ..TruckData::default()
+        });
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Resterend").value,
+            "1:00 / 0 km → aankomst 01:00"
+        );
+        assert_eq!(
+            find(&snapshot.groups_top[0].metrics, "Volgend rustmoment").value,
+            "3:20"
+        );
+        assert_eq!(
+            find(&snapshot.groups_top[1].metrics, "Deadline").value,
+            "6:40"
+        );
+    }
+
+    #[test]
+    fn real_minutes_equal_to_game_minutes_are_still_shown() {
+        let snapshot = truck(&TruckData {
+            job_time_remaining: 400,
+            job_time_remaining_irl: 400,
+            ..TruckData::default()
+        });
+        assert_eq!(
+            find(&snapshot.groups_top[1].metrics, "Deadline").value,
+            "6:40 (6:40)"
+        );
     }
 
     #[test]

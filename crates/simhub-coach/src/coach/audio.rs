@@ -1,6 +1,8 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use super::types::EarconCue;
+
 /// A spoken or played coaching cue.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AudioMessage {
@@ -8,20 +10,20 @@ pub struct AudioMessage {
     pub priority: u8,
     /// Used to suppress duplicate messages for the same corner/rule.
     pub dedupe_key: String,
-    pub text: String,
+    pub cue: EarconCue,
     pub expires_at: Instant,
 }
 
 /// Backend abstraction so the engine can be tested without an audio device.
 pub trait AudioBackend: Send {
-    fn speak(&mut self, text: &str) -> Result<(), String>;
+    fn play_clip(&mut self, cue: EarconCue) -> Result<(), String>;
 }
 
 #[derive(Debug, Default)]
 pub struct NoopAudioBackend;
 
 impl AudioBackend for NoopAudioBackend {
-    fn speak(&mut self, _text: &str) -> Result<(), String> {
+    fn play_clip(&mut self, _cue: EarconCue) -> Result<(), String> {
         Ok(())
     }
 }
@@ -64,20 +66,15 @@ impl<B: AudioBackend> AudioOutput<B> {
         self.queue.is_empty()
     }
 
-    pub fn enqueue(
-        &mut self,
-        priority: u8,
-        dedupe_key: impl Into<String>,
-        text: impl Into<String>,
-    ) {
-        self.enqueue_with_ttl(priority, dedupe_key, text, self.default_ttl);
+    pub fn enqueue(&mut self, priority: u8, dedupe_key: impl Into<String>, cue: EarconCue) {
+        self.enqueue_with_ttl(priority, dedupe_key, cue, self.default_ttl);
     }
 
     pub fn enqueue_with_ttl(
         &mut self,
         priority: u8,
         dedupe_key: impl Into<String>,
-        text: impl Into<String>,
+        cue: EarconCue,
         ttl: Duration,
     ) {
         let now = Instant::now();
@@ -94,7 +91,7 @@ impl<B: AudioBackend> AudioOutput<B> {
             id: self.next_id,
             priority,
             dedupe_key,
-            text: text.into(),
+            cue,
             expires_at: now + ttl,
         };
         self.next_id += 1;
@@ -117,7 +114,7 @@ impl<B: AudioBackend> AudioOutput<B> {
         let Some(msg) = self.queue.pop_front() else {
             return Ok(None);
         };
-        self.backend.speak(&msg.text)?;
+        self.backend.play_clip(msg.cue)?;
         Ok(Some(msg))
     }
 
@@ -132,12 +129,12 @@ mod tests {
 
     #[derive(Default)]
     struct RecordingBackend {
-        spoken: Vec<String>,
+        played: Vec<EarconCue>,
     }
 
     impl AudioBackend for RecordingBackend {
-        fn speak(&mut self, text: &str) -> Result<(), String> {
-            self.spoken.push(text.to_string());
+        fn play_clip(&mut self, cue: EarconCue) -> Result<(), String> {
+            self.played.push(cue);
             Ok(())
         }
     }
@@ -145,19 +142,19 @@ mod tests {
     #[test]
     fn higher_priority_messages_are_played_first() {
         let mut audio = AudioOutput::new(RecordingBackend::default());
-        audio.enqueue(10, "a", "low");
-        audio.enqueue(90, "b", "high");
+        audio.enqueue(10, "a", EarconCue::LineError);
+        audio.enqueue(90, "b", EarconCue::BrakeError);
 
         let played = audio.pump().unwrap().unwrap();
-        assert_eq!(played.text, "high");
-        assert_eq!(audio.backend_mut().spoken, vec!["high".to_string()]);
+        assert_eq!(played.cue, EarconCue::BrakeError);
+        assert_eq!(audio.backend_mut().played, vec![EarconCue::BrakeError]);
     }
 
     #[test]
     fn duplicate_messages_are_suppressed_while_active() {
         let mut audio = AudioOutput::new(RecordingBackend::default());
-        audio.enqueue(50, "same", "trail brake");
-        audio.enqueue(50, "same", "trail brake");
+        audio.enqueue(50, "same", EarconCue::GoodTrailBraking);
+        audio.enqueue(50, "same", EarconCue::GoodTrailBraking);
 
         assert_eq!(audio.len(), 1);
     }
@@ -165,10 +162,23 @@ mod tests {
     #[test]
     fn expired_messages_are_dropped_before_playback() {
         let mut audio = AudioOutput::new(RecordingBackend::default());
-        audio.enqueue_with_ttl(50, "old", "old", Duration::from_millis(0));
+        audio.enqueue_with_ttl(50, "old", EarconCue::LineError, Duration::from_millis(0));
 
         let played = audio.pump().unwrap();
         assert!(played.is_none());
-        assert!(audio.backend_mut().spoken.is_empty());
+        assert!(audio.backend_mut().played.is_empty());
+    }
+
+    #[test]
+    fn queue_capacity_drops_the_lowest_priority_cue() {
+        let mut audio =
+            AudioOutput::new(RecordingBackend::default()).with_limits(2, Duration::from_secs(4));
+        audio.enqueue(10, "low", EarconCue::LineError);
+        audio.enqueue(20, "middle", EarconCue::BrakeError);
+        audio.enqueue(30, "high", EarconCue::GoodLine);
+
+        assert_eq!(audio.len(), 2);
+        assert_eq!(audio.pump().unwrap().unwrap().cue, EarconCue::GoodLine);
+        assert_eq!(audio.pump().unwrap().unwrap().cue, EarconCue::BrakeError);
     }
 }

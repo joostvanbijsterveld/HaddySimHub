@@ -21,3 +21,6 @@ tmpclaude-*
 *.claude
 .claude/
 
+# Local plan, analysis and refinement files written by the workflow skills
+.agents/plans/
+

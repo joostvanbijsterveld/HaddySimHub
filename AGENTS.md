@@ -28,11 +28,28 @@ compile the app, so install them on demand.
 
 ## Environment & Setup
 
-- Windows only. CI and CD run on `windows-latest`. There is no CodeQL scanning.
+- Windows is the runtime target: CI and CD run on `windows-latest`; there is
+  no CodeQL scanning. The workspace also builds and tests on Linux for
+  development — game acquisition (shared memory, SimConnect, simetry) is
+  `cfg(windows)` with a not-running stub elsewhere. Nothing talks to a game
+  off Windows; developing and testing the decoders and logic there is fine.
 - Needs the MSVC C++ build tools (Visual Studio Build Tools, "Desktop development
   with C++") and `rustup`. libclang is **not** needed: `simetry` is built without the
   features that run bindgen.
+- Linux development host (Ubuntu): `sudo apt-get install -y build-essential
+  pkg-config libfontconfig-dev` plus `rustup` for the pinned toolchain
+  (`rust-toolchain.toml`). The unattended factory's dashboard captures
+  additionally need `sudo apt-get install -y xvfb x11-apps ffmpeg
+  libxkbcommon-x11-0` (the capture script names the missing tools when
+  they are absent). `build-essential` provides the `cc` that `ring` compiles
+  with and that rustc links through; `pkg-config` and `libfontconfig-dev` are what
+  Slint's fontconfig probe needs — every other `*-sys` crate here dlopens at runtime
+  or is `cfg`'d out, so no further `-dev` packages are required. There are no
+  compiler or `pkg-config` shims on the host; don't add any. Extra `-dev` packages
+  (wayland, xkbcommon) only become necessary if a non-dlopen Slint backend is ever
+  enabled.
 - `SimConnect.dll` is loaded at runtime, so building needs no MSFS SDK.
+- The `watch-pr` scripts need PowerShell 7 (`pwsh`), not only `powershell.exe`.
 
 ## Conventions
 
@@ -52,6 +69,15 @@ compile the app, so install them on demand.
   The steps are in `docs/architecture.md`.
 - **Dashboard text** follows the web dashboards the app replaced; the truck
   dashboard is Dutch.
+- **Slint layout widths**: equal `horizontal-stretch` does not mean equal widths —
+  a layout starts each element at its content-derived preferred size and only then
+  distributes the remaining space by stretch. A card whose longest line is a live
+  value therefore widens/narrows as that value gains or loses characters (seen on
+  the ETS2 truck dashboard, where the fuel string drove the column widths). Pin
+  dashboard columns with an explicit `width` on each instance, as the race, truck
+  and flight rows in `crates/simhub-ui/ui/dashboard.slint` do. Rows whose longest
+  line never changes (the rally sector cards, the truck footer indicators) can
+  stay bare — their preferred width is stable.
 - **Zero warnings**: keep `cargo test` and `cargo build` free of warnings.
 - **Tests** are named as sentences describing the behaviour
   (`a_short_datagram_is_rejected`).
@@ -62,26 +88,56 @@ compile the app, so install them on demand.
   `RUST_LOG` overrides it.
 - **Version**: CD bakes the release tag into the exe through `HADDYSIMHUB_VERSION`;
   the self-updater compares it with the latest GitHub release.
-- **Project skills**: shared skills live in `.agents/skills/` and are committed.
-  Claude-specific personal settings and IDE scratch files under `.claude/` stay
-  ignored.
+- **Project skills and agents**: workflow skills live in `.opencode/skills/<id>/SKILL.md`
+  and subagents in `.opencode/agents/<id>.md`; both are committed, and the shared
+  rules they read are in `.agents/shared/` (`intake`, `issue-status`, `design-review`,
+  `evidence`). Plans, bug analyses and refinement files go to `.agents/plans/`, which
+  stays local (git-ignored). Claude-specific personal settings and IDE scratch files
+  under `.claude/` stay ignored.
+- **Issues** live in this repository (`joostvanbijsterveld/HaddySimHub`), as `.agents/shared/intake.md`
+  describes; there is no second tracker and no project board. Work is issue-first,
+  small and risk-classified as [`docs/factory.md`](./docs/factory.md) sets out.
 - **Live checks**: questions only a running game can answer are tracked in
   [`docs/live-verification.md`](./docs/live-verification.md). Remove an entry once
   a session has settled it.
+- **Daily run**: `scripts/daily-factory.sh` drains the `ready` low/medium
+  queue from cron on the Linux host — one issue per agent invocation until
+  the queue is empty, a token limit hits, or a failure stops the loop; an
+  issue still open after its ship is handed back with a comment, `ready`
+  removed and `needs-human` added, and dependents unblocked by a merge are
+  promoted and picked up in the same run. The agent runs from a dedicated
+  factory worktree (`hsh-factory`, detached at `origin/main`), never from
+  the interactive checkout, whose branch or uncommitted work must not
+  block the run. See
+  [`docs/factory.md`](./docs/factory.md#the-daily-run).
+- **Host schedules are not documentation**: cron times live in the host
+  crontab only; docs and comments say a job runs from cron, never the
+  specific times, so a schedule change needs no docs change.
 
 ## Do Not
 
 - Do not commit `target/` or `log/`.
 - Do not enable simetry's default features: they run bindgen and need libclang.
 
-## Git & Pull Requests
+## Issues, Branches and Landing
 
-- `main` is a protected branch. Direct pushes are rejected — land changes via a pull request.
-- Write GitHub issues in English.
+- **Issues and pull requests are in English**: never paste Dutch dashboard text,
+  labels or user wording into an issue or PR body; translate or paraphrase it.
+- Work is issue-first and small: one issue is one behaviour, one PR and one squash
+  commit on `main`. An issue the factory may pick up carries `ready`;
+  `risk:low`, `risk:medium` and `risk:high` say who lands it. A change closes its
+  issue with `Fixes #<n>`.
+- `main` is protected: direct pushes are rejected. `land` opens a thin PR so the
+  required check can run, and squash-merges it for low and medium risk. High risk
+  stops at the open PR for a human.
 - Required status check: **Rust tests** (defined in `.github/workflows/ci.yml`).
-  The `Rust quality` and `Coverage` jobs run on every pull request too.
-- Admin enforcement is on (`enforce_admins`), so even `gh pr merge --admin` still requires green checks. Auto-merge is not enabled for this repository.
-- No approving review is required (required review count is 0), but the checks above are mandatory.
+  `Rust quality` and `Coverage` run on every pull request too; they do not block
+  the merge.
+- Admin enforcement is on (`enforce_admins`), so even `gh pr merge --admin` still
+  requires green checks. GitHub auto-merge is enabled; `land` arms it for low and
+  medium risk, so GitHub squash-merges when the required check is green.
+- No approving review is required (required review count is 0), but the required
+  check is mandatory.
 - GitHub Actions are pinned to commit SHAs with a trailing `# vX.Y.Z` comment in the workflow files. When updating an action, change both the SHA and the version comment.
 
 ## Security & Deployment

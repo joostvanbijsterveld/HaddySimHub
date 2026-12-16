@@ -83,12 +83,22 @@ pub fn save(path: &Path, state: &WindowState) -> io::Result<()> {
 
 /// Whether the point lies on a connected monitor. A monitor unplugged since the
 /// last run would otherwise leave the window somewhere no one can see it.
+/// Off Windows there is no equivalent check here, so the saved position is
+/// kept as it is.
 pub fn on_a_monitor((x, y): (i32, i32)) -> bool {
-    use windows::Win32::Foundation::POINT;
-    use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromPoint};
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromPoint};
 
-    let monitor = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONULL) };
-    !monitor.is_invalid()
+        let monitor = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONULL) };
+        !monitor.is_invalid()
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (x, y);
+        true
+    }
 }
 
 #[cfg(test)]
@@ -164,8 +174,15 @@ mod tests {
         assert_eq!(loaded, None);
     }
 
+    #[cfg(windows)]
     #[test]
     fn a_point_far_outside_every_monitor_is_not_on_one() {
         assert!(!on_a_monitor((i32::MAX / 2, i32::MAX / 2)));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn off_windows_a_saved_position_is_kept_whatever_it_is() {
+        assert!(on_a_monitor((i32::MAX / 2, i32::MAX / 2)));
     }
 }

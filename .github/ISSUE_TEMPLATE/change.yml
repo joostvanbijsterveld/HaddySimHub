@@ -1,0 +1,80 @@
+name: Change
+description: A small change the factory can carry to main — one behaviour in one place.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is the whole record: `ship` reads it, `plan` plans from it and the
+        squash commit closes it. The rule is one behaviour in one crate; the size
+        budget and the risk ladder are in
+        [docs/factory.md](https://github.com/joostvanbijsterveld/HaddySimHub/blob/main/docs/factory.md).
+        A goal that needs an "and" is usually two issues.
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One sentence with an observable outcome.
+      placeholder: The ACC dashboard shows the fuel delta per lap.
+    validations:
+      required: true
+
+  - type: input
+    id: why-now
+    attributes:
+      label: Why now
+      description: What it costs today, or what it blocks. Leave empty when it is obvious.
+    validations:
+      required: false
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: In scope
+      description: >-
+        The crate, files or dashboard this touches. Name every sibling that follows
+        the same shape (another decoder, converter, feed or dashboard) as in scope or
+        explicitly out.
+      placeholder: |
+        - crates/simhub-convert/src/acc.rs
+        - its unit tests
+    validations:
+      required: true
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: Tempting but excluded. Each one is a follow-up or not needed.
+      placeholder: |
+        - The same field on the rally dashboard: follow-up.
+    validations:
+      required: false
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: >-
+        3-7 criteria in Given / When / Then form, covering the happy path and the
+        edge cases that matter. Someone else must be able to say pass or fail
+        without asking.
+      value: |
+        - Given ..., when ..., then ...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: size-budget
+    attributes:
+      label: Size budget
+      description: >-
+        Leave every box checked when the change fits. An unchecked box is the reason
+        `ship` stops at the plan and asks for a split.
+      options:
+        - label: One area — one crate, or documentation and template text only
+          required: true
+        - label: No new dependency
+          required: true
+        - label: No opportunistic refactor outside the goal
+          required: true

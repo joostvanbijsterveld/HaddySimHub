@@ -1051,7 +1051,7 @@ export component DashboardWindow inherits Window {
         HorizontalLayout {
             height: 40px;
             spacing: 10px;
-            Text { text: ""; horizontal-stretch: 1; }
+            Text { text: ""; width: 350px; }
             Text {
                 text: root.clock_text;
                 color: #ffffff;
@@ -1067,7 +1067,7 @@ export component DashboardWindow inherits Window {
                 font-size: 15px;
                 font-weight: 700;
                 horizontal-alignment: right;
-                horizontal-stretch: 1;
+                width: 350px;
                 vertical-alignment: center;
             }
         }
@@ -1221,7 +1221,22 @@ export component DashboardWindow inherits Window {
                 min-height: 300px;
                 vertical-stretch: 2;
                 spacing: 12px;
-                for group in root.groups_top: MetricGroupCard { group: group; }
+                MetricGroupCard {
+                    group: root.groups_top[0];
+                    width: (parent.width - 36px) / 4;
+                }
+                MetricGroupCard {
+                    group: root.groups_top[1];
+                    width: (parent.width - 36px) / 4;
+                }
+                MetricGroupCard {
+                    group: root.groups_top[2];
+                    width: (parent.width - 36px) / 4;
+                }
+                MetricGroupCard {
+                    group: root.groups_top[3];
+                    width: (parent.width - 36px) / 4;
+                }
             }
 
             HorizontalLayout {
@@ -1322,7 +1337,14 @@ export component DashboardWindow inherits Window {
                 min-height: 215px;
                 vertical-stretch: 1;
                 spacing: 12px;
-                for group in root.groups_bottom: MetricGroupCard { group: group; }
+                MetricGroupCard {
+                    group: root.groups_bottom[0];
+                    width: (parent.width - 12px) / 2;
+                }
+                MetricGroupCard {
+                    group: root.groups_bottom[1];
+                    width: (parent.width - 12px) / 2;
+                }
             }
         }
 
