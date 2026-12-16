@@ -120,14 +120,16 @@ impl<B: AudioBackend> CoachEngine<B> {
     fn evaluate_corner(&mut self, corner: CornerTrace) -> Vec<CoachingEvent> {
         let mut events = self.trail_brake.evaluate(&corner);
 
-        if let Some(reference) = self
-            .references
-            .get(&self.current_track)
-            .and_then(|lap| lap.corners.get(corner.corner_index))
-        {
+        if let Some(reference) = self.references.get(&self.current_track).and_then(|lap| {
+            lap.corners
+                .iter()
+                .find(|r| r.corner_index == corner.corner_index)
+        }) {
             events.extend(self.racing_line.evaluate(&corner, reference));
-        } else {
-            // No reference yet: seed from this corner as a baseline.
+        } else if self.references.get(&self.current_track).is_none() {
+            // No reference lap yet: seed from this corner as a baseline.
+            // Once a lap exists, only finish_lap (with a full lap of
+            // corners) replaces it, so single corners cannot overwrite it.
             self.references
                 .update_if_better(&self.current_track, std::slice::from_ref(&corner));
         }
@@ -220,11 +222,33 @@ mod tests {
         lap: u32,
         brake_release_early: bool,
     ) -> Vec<CoachingEvent> {
+        drive_corner_at(engine, lap, brake_release_early, 0.0, 0.0)
+    }
+
+    /// Drives one corner starting at `pos_offset` along the track, with the
+    /// exit speeds shifted by `exit_speed_delta`. A non-zero offset makes the
+    /// detected `corner_index` (quantized entry position) differ from the
+    /// corner's position in detection order, as on a real lap.
+    fn drive_corner_at(
+        engine: &mut CoachEngine<RecordingBackend>,
+        lap: u32,
+        brake_release_early: bool,
+        pos_offset: f32,
+        exit_speed_delta: f32,
+    ) -> Vec<CoachingEvent> {
         let mut out = Vec::new();
         // Straight
         for i in 0..15 {
             let t = lap as u64 * 10000 + i * 16;
-            out.extend(engine.push_sample(sample(lap, t, i as f32 * 0.01, 180.0, 0.0, 0.0, 0.8)));
+            out.extend(engine.push_sample(sample(
+                lap,
+                t,
+                pos_offset + i as f32 * 0.01,
+                180.0,
+                0.0,
+                0.0,
+                0.8,
+            )));
         }
         // Braking before turn-in
         for i in 0..6 {
@@ -232,7 +256,7 @@ mod tests {
             out.extend(engine.push_sample(sample(
                 lap,
                 t,
-                0.15 + i as f32 * 0.005,
+                pos_offset + 0.15 + i as f32 * 0.005,
                 175.0 - i as f32 * 4.0,
                 0.85,
                 0.02,
@@ -250,7 +274,7 @@ mod tests {
             out.extend(engine.push_sample(sample(
                 lap,
                 t,
-                0.18 + i as f32 * 0.01,
+                pos_offset + 0.18 + i as f32 * 0.01,
                 150.0 - i as f32 * 5.0,
                 brake,
                 0.35,
@@ -263,8 +287,8 @@ mod tests {
             out.extend(engine.push_sample(sample(
                 lap,
                 t,
-                0.30 + i as f32 * 0.01,
-                110.0 + i as f32 * 5.0,
+                pos_offset + 0.30 + i as f32 * 0.01,
+                110.0 + i as f32 * 5.0 + exit_speed_delta,
                 0.0,
                 0.02,
                 0.9,
@@ -284,6 +308,119 @@ mod tests {
         );
         assert!(!all.is_empty());
         assert!(all.iter().any(|e| e.rule_id == RuleId::EarlyReleaseNoTrail));
+    }
+
+    #[test]
+    fn a_second_lap_corner_matches_its_reference_by_corner_index() {
+        fn is_racing_line(rule: RuleId) -> bool {
+            matches!(
+                rule,
+                RuleId::EntryTooNarrow
+                    | RuleId::EarlyApex
+                    | RuleId::LateApexSuboptimal
+                    | RuleId::LateApexEffective
+                    | RuleId::PostApexThrottleLift
+                    | RuleId::UnusedExitWidth
+            )
+        }
+
+        let mut engine = CoachEngine::with_backend(RecordingBackend::default());
+
+        // Lap 1: two corners at track positions whose quantized
+        // corner_indices (~22 and ~112) differ from their detection-order
+        // positions (0 and 1). The first corner only seeds the store; the
+        // two-corner reference lap comes from finish_lap.
+        let _ = drive_corner_at(&mut engine, 1, true, 0.10, 0.0);
+        let _ = drive_corner_at(&mut engine, 1, true, 0.55, 0.0);
+        let corners = engine.take_completed_corners();
+        assert_eq!(corners.len(), 2);
+        let (first, second) = (&corners[0], &corners[1]);
+        assert_ne!(first.corner_index, second.corner_index);
+        assert!(second.corner_index > 10);
+        engine.finish_lap("monza", 1, &corners);
+
+        let stored = engine.references.get("monza").expect("reference lap");
+        assert_eq!(stored.corners.len(), 2);
+        assert_eq!(stored.corners[0].corner_index, first.corner_index);
+        assert_eq!(stored.corners[1].corner_index, second.corner_index);
+
+        // Lap 2: the second corner again, with a much lower exit speed and
+        // identical positions. Matching its own reference can only trigger
+        // the exit-speed rule; matching the first corner (or any wrong
+        // corner) would also fire entry/apex rules from the position gap.
+        let lap2 = drive_corner_at(&mut engine, 2, true, 0.55, -30.0);
+        let lap2_corners = engine.take_completed_corners();
+        assert_eq!(lap2_corners.len(), 1);
+        assert_eq!(lap2_corners[0].corner_index, second.corner_index);
+        assert!(
+            lap2.iter().any(|e| matches!(
+                e.rule_id,
+                RuleId::PostApexThrottleLift | RuleId::UnusedExitWidth
+            )),
+            "lap 2 must emit the exit-speed racing-line event, got {:?}",
+            lap2.iter().map(|e| e.rule_id).collect::<Vec<_>>()
+        );
+        assert!(
+            !lap2.iter().any(|e| matches!(
+                e.rule_id,
+                RuleId::EntryTooNarrow
+                    | RuleId::EarlyApex
+                    | RuleId::LateApexSuboptimal
+                    | RuleId::LateApexEffective
+            )),
+            "lap 2 matched the wrong reference corner: {:?}",
+            lap2.iter().map(|e| e.rule_id).collect::<Vec<_>>()
+        );
+
+        // A corner with no reference (different corner_index, also slower)
+        // must not produce racing-line events against some other corner.
+        let unmatched = drive_corner_at(&mut engine, 2, true, 0.30, -30.0);
+        let unmatched_corners = engine.take_completed_corners();
+        assert_eq!(unmatched_corners.len(), 1);
+        assert_ne!(unmatched_corners[0].corner_index, first.corner_index);
+        assert_ne!(unmatched_corners[0].corner_index, second.corner_index);
+        assert!(
+            !unmatched.iter().any(|e| is_racing_line(e.rule_id)),
+            "an unmatched corner must not emit racing-line events, got {:?}",
+            unmatched.iter().map(|e| e.rule_id).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_second_unmatched_corner_does_not_overwrite_the_seeded_reference() {
+        let mut engine = CoachEngine::with_backend(RecordingBackend::default());
+
+        // First corner seeds the reference store (no finish_lap in between).
+        let _ = drive_corner_at(&mut engine, 1, true, 0.10, 0.0);
+        let first = engine.take_completed_corners();
+        assert_eq!(first.len(), 1);
+        let seeded = engine.references.get("monza").expect("seeded lap");
+        assert_eq!(seeded.corners.len(), 1);
+        assert_eq!(seeded.corners[0].corner_index, first[0].corner_index);
+
+        // A second, different corner with higher exit speeds (so it would
+        // win update_if_better as a single-corner lap) must not replace it.
+        let _ = drive_corner_at(&mut engine, 1, true, 0.55, 20.0);
+        let second = engine.take_completed_corners();
+        assert_eq!(second.len(), 1);
+        assert_ne!(second[0].corner_index, first[0].corner_index);
+        // The overwrite precondition: as single-corner laps the second
+        // corner must actually out-score the first (exit + 0.5 * min), or
+        // update_if_better would keep the seed even without the guard.
+        let score = |t: &CornerTrace| t.exit_speed_kmh + 0.5 * t.min_speed_kmh;
+        assert!(
+            score(&second[0]) > score(&first[0]),
+            "second corner score {} must beat first {}",
+            score(&second[0]),
+            score(&first[0])
+        );
+
+        let stored = engine.references.get("monza").expect("stored lap");
+        assert_eq!(stored.corners.len(), 1);
+        assert_eq!(
+            stored.corners[0].corner_index, first[0].corner_index,
+            "the seeded reference must survive a second unmatched corner"
+        );
     }
 
     #[test]
