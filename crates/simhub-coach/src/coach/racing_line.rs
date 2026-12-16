@@ -112,6 +112,7 @@ impl RacingLineEvaluator {
                 rule_id: RuleId::EntryTooNarrow,
                 corner_index: corner.corner_index,
                 delivery: DeliveryMode::LapDebrief,
+                cue: RuleId::EntryTooNarrow.cue(),
                 priority: 55,
                 spoken_text: "Gebruik meer breedte bij ingang".into(),
                 message: format!(
@@ -151,6 +152,7 @@ impl RacingLineEvaluator {
                 rule_id: rule,
                 corner_index: corner.corner_index,
                 delivery: DeliveryMode::LapDebrief,
+                cue: rule.cue(),
                 priority: if matches!(rule, RuleId::EarlyApex) {
                     65
                 } else {
@@ -192,6 +194,7 @@ impl RacingLineEvaluator {
                 rule_id: rule,
                 corner_index: corner.corner_index,
                 delivery: DeliveryMode::LiveCue,
+                cue: rule.cue(),
                 priority: 70,
                 spoken_text: spoken.into(),
                 message: format!("Bocht {}: {}.", corner.corner_index + 1, message),
@@ -290,6 +293,24 @@ mod tests {
         let corner = trace([0.0, 0.0, 0.0], [7.0, 0.0, 2.0], [20.0, 0.0, 0.0], 150.0);
         let events = RacingLineEvaluator::default().evaluate(&corner, &reference());
         assert!(events.iter().any(|e| e.rule_id == RuleId::EarlyApex));
+        let event = events
+            .iter()
+            .find(|e| e.rule_id == RuleId::EarlyApex)
+            .unwrap();
+        assert_eq!(event.cue, crate::coach::types::EarconCue::LineError);
+    }
+
+    #[test]
+    fn effective_late_apex_carries_good_line_cue() {
+        // Late apex with an exit speed at the reference level: the
+        // LateApexEffective branch, whose cue is the good-line earcon.
+        let corner = trace([0.0, 0.0, 0.0], [13.0, 0.0, 2.0], [20.0, 0.0, 0.0], 160.0);
+        let events = RacingLineEvaluator::default().evaluate(&corner, &reference());
+        let event = events
+            .iter()
+            .find(|e| e.rule_id == RuleId::LateApexEffective)
+            .expect("late apex at reference exit speed is effective");
+        assert_eq!(event.cue, crate::coach::types::EarconCue::GoodLine);
     }
 
     #[test]
@@ -310,6 +331,27 @@ mod tests {
             e.rule_id,
             RuleId::PostApexThrottleLift | RuleId::UnusedExitWidth
         )));
+        let event = events
+            .iter()
+            .find(|e| {
+                matches!(
+                    e.rule_id,
+                    RuleId::PostApexThrottleLift | RuleId::UnusedExitWidth
+                )
+            })
+            .unwrap();
+        assert_eq!(event.cue, crate::coach::types::EarconCue::LineError);
+    }
+
+    #[test]
+    fn narrow_entry_carries_line_error_cue() {
+        let corner = trace([5.0, 0.0, 0.0], [10.0, 0.0, 2.0], [20.0, 0.0, 0.0], 160.0);
+        let events = RacingLineEvaluator::default().evaluate(&corner, &reference());
+        let event = events
+            .iter()
+            .find(|e| e.rule_id == RuleId::EntryTooNarrow)
+            .expect("entry 5m off reference is too narrow");
+        assert_eq!(event.cue, crate::coach::types::EarconCue::LineError);
     }
 
     #[test]
