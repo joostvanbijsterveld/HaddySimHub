@@ -54,6 +54,7 @@ impl TrailBrakeEvaluator {
                 rule_id: RuleId::EarlyReleaseNoTrail,
                 corner_index: corner.corner_index,
                 delivery: DeliveryMode::LiveCue,
+                cue: RuleId::EarlyReleaseNoTrail.cue(),
                 priority: 80,
                 spoken_text: "Houd rem vast bij insturen".into(),
                 message: format!(
@@ -72,6 +73,7 @@ impl TrailBrakeEvaluator {
                     rule_id: RuleId::AbruptBrakeRelease,
                     corner_index: corner.corner_index,
                     delivery: DeliveryMode::LiveCue,
+                    cue: RuleId::AbruptBrakeRelease.cue(),
                     priority: 75,
                     spoken_text: "Laat rem geleidelijk los".into(),
                     message: format!(
@@ -88,6 +90,7 @@ impl TrailBrakeEvaluator {
                 rule_id: RuleId::OverBrakeOnEntry,
                 corner_index: corner.corner_index,
                 delivery: DeliveryMode::LiveCue,
+                cue: RuleId::OverBrakeOnEntry.cue(),
                 priority: 85,
                 spoken_text: "Minder rem bij insturen".into(),
                 message: format!(
@@ -106,6 +109,7 @@ impl TrailBrakeEvaluator {
                 rule_id: RuleId::CleanTrailBrake,
                 corner_index: corner.corner_index,
                 delivery: DeliveryMode::LapDebrief,
+                cue: RuleId::CleanTrailBrake.cue(),
                 priority: 20,
                 spoken_text: "Netjes trail braking".into(),
                 message: format!(
@@ -243,6 +247,11 @@ mod tests {
                 .iter()
                 .any(|e| e.rule_id == RuleId::EarlyReleaseNoTrail)
         );
+        let event = events
+            .iter()
+            .find(|e| e.rule_id == RuleId::EarlyReleaseNoTrail)
+            .unwrap();
+        assert_eq!(event.cue, crate::coach::types::EarconCue::BrakeError);
     }
 
     #[test]
@@ -258,6 +267,11 @@ mod tests {
         ];
         let events = TrailBrakeEvaluator::default().evaluate(&corner(samples));
         assert!(events.iter().any(|e| e.rule_id == RuleId::CleanTrailBrake));
+        let event = events
+            .iter()
+            .find(|e| e.rule_id == RuleId::CleanTrailBrake)
+            .unwrap();
+        assert_eq!(event.cue, crate::coach::types::EarconCue::GoodTrailBraking);
         assert!(
             !events
                 .iter()
@@ -281,6 +295,11 @@ mod tests {
                 .iter()
                 .any(|e| e.rule_id == RuleId::AbruptBrakeRelease)
         );
+        let event = events
+            .iter()
+            .find(|e| e.rule_id == RuleId::AbruptBrakeRelease)
+            .unwrap();
+        assert_eq!(event.cue, crate::coach::types::EarconCue::BrakeError);
     }
 
     #[test]
@@ -295,5 +314,10 @@ mod tests {
         ];
         let events = TrailBrakeEvaluator::default().evaluate(&corner(samples));
         assert!(events.iter().any(|e| e.rule_id == RuleId::OverBrakeOnEntry));
+        let event = events
+            .iter()
+            .find(|e| e.rule_id == RuleId::OverBrakeOnEntry)
+            .unwrap();
+        assert_eq!(event.cue, crate::coach::types::EarconCue::BrakeError);
     }
 }
