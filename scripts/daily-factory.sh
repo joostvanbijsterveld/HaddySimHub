@@ -13,8 +13,8 @@
 #      scheduled run.
 #   2. Loop, oldest first, until the queue is empty:
 #      a. Move the factory worktree to origin/main, then pick the
-#         oldest open `ready` issue
-#         labelled `risk:low` or `risk:medium` (never `risk:high`, never
+#         oldest open `ready` issue labelled `risk:low`,
+#         `risk:medium` or `risk:high` (PR lane only, never
 #         `needs-human`, never one with an open PR already carrying
 #         `Fixes #<n>`). No candidate -> the queue is drained, done.
 #      b. Run `opencode run --auto` headless with the ship skill for
@@ -262,10 +262,8 @@ for pr in prs:
 
 def eligible(issue):
     labels = {label["name"] for label in issue["labels"]}
-    if "risk:high" in labels:
-        return None  # high risk always stops for a human first
-    if not ({"risk:low", "risk:medium"} & labels):
-        return None  # the daily run only takes classified low/medium
+    if not ({"risk:low", "risk:medium", "risk:high"} & labels):
+        return None  # the daily run only takes classified risk:* issues
     if "needs-human" in labels:
         return None  # stopped here before; a human re-queues explicitly
     if issue["number"] in open_fixes:
@@ -301,10 +299,8 @@ for pr in prs:
 
 def eligible(issue):
     labels = {label["name"] for label in issue["labels"]}
-    if "risk:high" in labels:
-        return None  # high risk always stops for a human first
-    if not ({"risk:low", "risk:medium"} & labels):
-        return None  # the daily run only takes classified low/medium
+    if not ({"risk:low", "risk:medium", "risk:high"} & labels):
+        return None  # the daily run only takes classified risk:* issues
     if "needs-human" in labels:
         return None  # stopped here before; a human re-queues explicitly
     if issue["number"] in open_fixes:
@@ -332,8 +328,11 @@ is NOT present.
 Rules that override the skills where they conflict:
 - Never ask questions and never call the question tool. Everywhere a skill
   says "stop and ask", "ask once" or "offer the next step": STOP the run at
-  that gate instead. Do not edit the `ready` or `needs-human` labels; the
-  wrapper script records a stop on the issue after you exit.
+  that gate instead. One narrow exception: when the issue is `risk:high`
+  and already `ready`, treat `ready` as pre-approval for the high-risk
+  plan gate only (PR lane) and continue; all other gates still stop. Do
+  not edit the `ready` or `needs-human` labels; the wrapper script
+  records a stop on the issue after you exit.
 - Work on exactly this one issue: #__ISSUE_N__ — __ISSUE_TITLE__
   (__ISSUE_URL__). Do not pick a different issue and do not start a second.
   The wrapper script runs further issues in later invocations; this
@@ -363,10 +362,14 @@ Rules that override the skills where they conflict:
   low or medium AND `gh pr checks <n> --required --watch` is green. (This
   bullet governs the merge/arm step after `land` has created the PR; the
   eye-gate exception above continues to `land` first, then stops at the
-  open PR without waiting for CI.) High
-  risk, a red or still-pending required check, a plan that splits, open
-  `assumed` decisions, a dashboard-layout eye gate, or any change of
-  course: stop there (open PR left open when one exists) and report.
+  open PR without waiting for CI.)
+- High-risk PR lane (eligible `ready` `risk:high` issue): continue through
+  plan/implement/local checks, run the dashboard evidence capture when it
+  applies, open/update the PR, and STOP at the open PR for human merge.
+  Never arm auto-merge, never wait for required CI, never start `watch-pr`,
+  and never merge high risk. A red/still-pending required check, a plan
+  that splits, open `assumed` decisions, or any change of course: stop
+  there (open PR left open when one exists) and report.
 - Skip the `learn` skill's applications: no AGENTS.md/skill edits and no
   learn PRs unattended; "nothing to learn" is a sufficient outcome here.
   Do not start `watch-pr` or any interactive loop.
@@ -409,7 +412,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
 
     list_queue
     if [ ! -s "$WORK/queue.tsv" ]; then
-        log "Dry run: no eligible ready low/medium issue; nothing would run."
+        log "Dry run: no eligible ready low/medium/high issue; nothing would run."
         exit 0
     fi
     log "Dry run: queue in pick order (the run drains it oldest-first until empty, a token limit, a systemic failure, or FACTORY_MAX_ISSUES=${MAX_ISSUES}, timeout ${TIMEOUT}s per issue):"
@@ -487,11 +490,18 @@ promote_dependents() {
         log "Dependent #$dep of #$closed_n: labels=[$labels] risk_count=$risk_count blockers=[$(printf '%s' "$blockers" | tr '\n' ';')] unblocked=$unblocked ready=$has_ready"
         if [ "$unblocked" = "true" ] && [ "$risk_count" -eq 1 ]; then
             if [ "$has_ready" = "false" ]; then
-                if gh issue edit "$dep" --add-label ready >/dev/null 2>&1; then
-                    log "Issue #$closed_n closed: dependent #$dep is unblocked and promoted to ready."
-                else
-                    log "WARNING: could not promote #$dep to ready"
-                fi
+                case " $labels " in
+                    *" risk:high "*)
+                        log "Dependent #$dep of #$closed_n is unblocked but risk:high; a human must mark it ready when PR-lane eligible (not auto-promoted)."
+                        ;;
+                    *)
+                        if gh issue edit "$dep" --add-label ready >/dev/null 2>&1; then
+                            log "Issue #$closed_n closed: dependent #$dep is unblocked and promoted to ready."
+                        else
+                            log "WARNING: could not promote #$dep to ready"
+                        fi
+                        ;;
+                esac
             fi
         else
             if [ "$has_ready" = "true" ]; then
@@ -656,7 +666,7 @@ while :; do
             STOP_REASON="issue #$ISSUE_OVERRIDE already has an open PR"
             log "Nothing to do: ${STOP_REASON}."
         else
-            log "No eligible ready low/medium issue left; queue drained."
+            log "No eligible ready issue left; queue drained."
         fi
         break
     fi

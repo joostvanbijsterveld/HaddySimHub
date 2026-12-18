@@ -45,8 +45,14 @@ go-ahead is the yes step 5 of `create-issue` asks for.
 An issue the factory may pick up carries `ready`. `risk:low`, `risk:medium` and
 `risk:high` say who lands the change; the ladder and the landing rules are in
 `docs/factory.md`, and the diff wins over the label when it turns out different.
-`ship` and `land` need an issue: it is what the squash commit closes with
-`Fixes #<n>`.
+Low/medium may auto-merge when the required check is green; `risk:high` is a
+human-merge PR lane (never auto-merged). Unattended factory pickup of a
+`risk:high` issue requires `ready` as explicit pre-approval and is limited to
+eligible PR-lane classes (dashboard layout/window change, or cross-crate
+feature/addition, not refactor); true-dangerous classes must never be marked
+`ready` for unattended pickup and unblock automation does not auto-add `ready`
+to `risk:high` issues. `ship` and `land` need an issue: it is what the squash
+commit closes with `Fixes #<n>`.
 
 ## Recognizing an issue key
 
