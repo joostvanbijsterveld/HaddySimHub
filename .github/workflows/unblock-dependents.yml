@@ -60,8 +60,15 @@ jobs:
 
             if [ "${unblocked}" = "true" ] && [ "${risk_count}" -eq 1 ]; then
               if [ "${has_ready}" = "false" ]; then
-                echo "Promoting #${dep} to ready (all blockers completed, risk label present)."
-                gh issue edit "${dep}" --repo "${GITHUB_REPOSITORY}" --add-label ready
+                case " ${labels} " in
+                  *" risk:high "*)
+                    echo "#${dep} is unblocked but risk:high; a human must mark it ready when PR-lane eligible (not auto-promoted)."
+                    ;;
+                  *)
+                    echo "Promoting #${dep} to ready (all blockers completed, risk label present)."
+                    gh issue edit "${dep}" --repo "${GITHUB_REPOSITORY}" --add-label ready
+                    ;;
+                esac
               else
                 echo "#${dep} is already ready."
               fi

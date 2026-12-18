@@ -88,7 +88,7 @@ Before creating the PR — or updating its body after a push, per `.agents/share
 
 ## 5. Land
 
-**High risk** → stop at the open PR: report it and start `watch-pr`, which follows the checks and review comments from there. The user merges.
+**High risk** → stop at the open PR: report it. When running interactively, start `watch-pr`, which follows the checks and review comments from there; in an unattended/background run, report and stop without starting `watch-pr`. The user merges (never auto-merge).
 
 **Low or medium** → arm the merge:
 1. Read the required check once: `gh pr checks <n> --required`. Already failing → stop and report; do not arm. Pending or green → go on.

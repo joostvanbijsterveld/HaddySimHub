@@ -55,10 +55,17 @@ against the final diff.
 | --- | --- | --- |
 | low | documentation, `AGENTS.md`, `.opencode/` and `.agents/` text, tests only, dashboard label or format text, one decoder field with its unit test, patch dependency updates | the agent, when the required check is green |
 | medium | a new game reader, feed or converter, a new dashboard **value** crossing crates with a converter test, a new dependency (minor), a small refactor inside one crate | the agent, when the required check is green and the internal review left nothing blocking |
-| high | the self-updater, release and CD workflows, branch protection and CI, security-sensitive code (network listeners, install-dir writes), the saved window-config shape, SimConnect interop, a dashboard **layout** or window change, a cross-crate refactor | you, after reading the PR |
+| high | the self-updater, release and CD workflows, branch protection and CI, security-sensitive code (network listeners, install-dir writes), the saved window-config shape, SimConnect interop, a dashboard **layout** or window change, a cross-crate feature or refactor | you, after reading the PR |
+
+Two landing lanes:
+
+- **Low/medium (auto-merge lane):** the agent may arm auto-merge; GitHub squash-merges when `Rust tests` is green.
+- **High (human-merge lane):** the agent never auto-merges. It opens/updates the PR and stops there for human review and merge.
+
+The unattended factory may pick a `ready` high-risk issue only in the PR lane, and only when the issue is eligible: a dashboard layout/window change, or a cross-crate feature/addition (not a refactor). These classes must not be marked `ready` for unattended pickup: the self-updater, release/CD workflows, CI/branch protection, security-sensitive code (network listeners, install-dir writes), the saved window-config shape, SimConnect interop, or a cross-crate refactor. `ready` on an eligible high-risk issue is pre-approval for unattended PR creation (not merge); the diff still wins over the label. Dependency-unblock automation does not auto-add `ready` to `risk:high` issues; a human marks them ready.
 
 A high-risk change also stops for your plan review before implementation starts,
-unless the user already approved that plan in this session.
+unless the user already approved that plan in this session or the unattended factory run is handling a `ready` high-risk issue in the PR lane.
 
 ## The fast lane
 
@@ -84,19 +91,19 @@ they do not block the merge. The agent does not wait for CI inside the session.
 ## The daily run
 
 Unattended, from the Linux host: `scripts/daily-factory.sh` runs from cron
-and drains the queue — it carries issues through `ship` one at a time (each
+and drains the queue - it carries issues through `ship` one at a time (each
 agent invocation still ships exactly one issue)
 until no eligible issue remains, a token/usage limit stops it, or a failure
 looks systemic. There is no per-day count: the token budget is the limit,
 not the calendar. `FACTORY_MAX_ISSUES` caps a run when needed (default: no
-cap). It picks deterministically — the oldest open `ready` issue with
-`risk:low` or `risk:medium`, never `risk:high`, never `needs-human`, never
-one with an open PR already carrying `Fixes #<n>` — and does nothing when
-the queue is empty. A lockfile allows one run at a time, and each agent run
-is capped at three hours. The agent never runs from the checkout the
+cap). It picks deterministically - the oldest open `ready` issue with
+`risk:low`, `risk:medium` or `risk:high` (PR lane only), never `needs-human`,
+never one with an open PR already carrying `Fixes #<n>` - and does nothing
+when the queue is empty. A lockfile allows one run at a time, and each agent
+run is capped at three hours. The agent never runs from the checkout the
 script was started in: before every issue the script moves a dedicated
-factory worktree — `hsh-factory` next to the main checkout, detached at
-`origin/main` (`FACTORY_WORKTREE` overrides the path) — to `origin/main`
+factory worktree - `hsh-factory` next to the main checkout, detached at
+`origin/main` (`FACTORY_WORKTREE` overrides the path) - to `origin/main`
 and runs the agent there, so the branch or uncommitted work an interactive
 session left in the main checkout cannot block a scheduled run. Do not work
 in the factory worktree by hand; uncommitted changes to tracked files
@@ -121,13 +128,15 @@ on Linux (game acquisition is stubbed off Windows; the runtime target is
 still Windows), so the run executes the usual local checks — and the required
 Windows CI check `Rust tests` on the PR still gates the merge, as the only
 place the Windows code paths compile. A dashboard-layout change that reaches
-the dashboard check (which classifies from the implemented diff — a label
-says `risk:medium`, the diff makes it high — or via `land`'s standalone
-fallback; the queue itself never picks `risk:high`) also gets before/after demo screenshots,
-captured unattended by `scripts/capture-dashboard.sh` on its own Xvfb
-display (1680x1050, Linux fonts) and embedded in the PR from the
-`pr-<pr>-evidence` branch; they inform the human eye gate at the open PR,
-they do not replace it.
+the dashboard check (which classifies from the implemented diff - a label
+says `risk:medium`, the diff makes it high - or via `land`'s standalone
+fallback) also gets before/after demo screenshots, captured unattended by
+`scripts/capture-dashboard.sh` on its own Xvfb display (1680x1050, Linux
+fonts) and embedded in the PR from the `pr-<pr>-evidence` branch; they
+inform the human eye gate at the open PR, they do not replace it. For a
+`risk:high` PR-lane run the factory runs local checks, captures the
+evidence, opens/updates the PR, and stops there for human review and merge;
+it does not wait for required CI and it does not arm auto-merge.
 
 When a ship ends with the issue still open — a gate, an open PR at high
 risk, a failure, a timeout — the script, not the agent, comments on the

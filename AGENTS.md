@@ -100,15 +100,17 @@ compile the app, so install them on demand.
 - **Live checks**: questions only a running game can answer are tracked in
   [`docs/live-verification.md`](./docs/live-verification.md). Remove an entry once
   a session has settled it.
-- **Daily run**: `scripts/daily-factory.sh` drains the `ready` low/medium
-  queue from cron on the Linux host — one issue per agent invocation until
+- **Daily run**: `scripts/daily-factory.sh` drains the `ready` low/medium/high
+  queue from cron on the Linux host - one issue per agent invocation until
   the queue is empty, a token limit hits, or a failure stops the loop; an
   issue still open after its ship is handed back with a comment, `ready`
   removed and `needs-human` added, and dependents unblocked by a merge are
-  promoted and picked up in the same run. The agent runs from a dedicated
-  factory worktree (`hsh-factory`, detached at `origin/main`), never from
-  the interactive checkout, whose branch or uncommitted work must not
-  block the run. See
+  promoted and picked up in the same run. Low/medium may auto-merge when
+  `Rust tests` is green; `risk:high` runs only in the PR lane (local checks,
+  PR/evidence, then stop for human merge, never auto-merged). The agent runs
+  from a dedicated factory worktree (`hsh-factory`, detached at `origin/main`),
+  never from the interactive checkout, whose branch or uncommitted work must
+  not block the run. See
   [`docs/factory.md`](./docs/factory.md#the-daily-run).
 - **Host schedules are not documentation**: cron times live in the host
   crontab only; docs and comments say a job runs from cron, never the
@@ -129,7 +131,11 @@ compile the app, so install them on demand.
   issue with `Fixes #<n>`.
 - `main` is protected: direct pushes are rejected. `land` opens a thin PR so the
   required check can run, and squash-merges it for low and medium risk. High risk
-  stops at the open PR for a human.
+  stops at the open PR for a human (never auto-merged). Unattended high-risk
+  pickup is PR-lane only for eligible classes and requires `ready` as explicit
+  pre-approval; true-dangerous high-risk classes are never marked `ready` for
+  unattended pickup and unblock automation does not auto-add `ready` to
+  `risk:high` issues.
 - Required status check: **Rust tests** (defined in `.github/workflows/ci.yml`).
   `Rust quality` and `Coverage` run on every pull request too; they do not block
   the merge.

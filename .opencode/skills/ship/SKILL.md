@@ -23,8 +23,8 @@ Run each phase by reading and following that skill's `SKILL.md` in `.opencode/sk
 
 1. **Analyse** — only for a bug whose cause is not known yet (no analysis, and the cause is not obvious from the issue). Run `analyze-bug`.
    Gate: verdict **bug** → go on, with the analysis as the plan's input. Any other verdict (works as designed, data/configuration, external, unclear) → stop with its report.
-2. **Plan** — run `plan`.
-   Gate: stop when the plan stops for refinement (offer `refine`), when the verifier still has blocking items after its second run, when **Decisions** holds `assumed` items, or when its **Size** says `split`. In the last two cases, list them and ask once: **Go on with these assumptions** (Recommended) or **Change** (the user names which); a `split` needs a new issue per part, not an override. A high-risk plan also stops here: show the plan path and its 2-3 output lines and ask once **Implement this plan** (Recommended) or **Change**. Otherwise go on without asking, and show the plan path and its 2-3 output lines in passing.
+2. **Plan** - run `plan`.
+   Gate: stop when the plan stops for refinement (offer `refine`), when the verifier still has blocking items after its second run, when **Decisions** holds `assumed` items, or when its **Size** says `split`. In the last two cases, list them and ask once: **Go on with these assumptions** (Recommended) or **Change** (the user names which); a `split` needs a new issue per part, not an override. A high-risk plan also stops here: show the plan path and its 2-3 output lines and ask once **Implement this plan** (Recommended) or **Change** - unless this is an unattended factory run and the issue is already `ready` (pre-approved PR lane), in which case continue to implement; the change still stops at an open PR and is never auto-merged. Otherwise go on without asking, and show the plan path and its 2-3 output lines in passing.
 3. **Implement** — run `implement` on the plan file.
    Gate: stop when its report has new failures, verifier items still blocking, or review-pass findings still open at critical or high.
 4. **Dashboard check** — only for a high-risk change that alters the window or the layout, or when the user asked to see a medium-risk dashboard change.
@@ -35,7 +35,7 @@ Run each phase by reading and following that skill's `SKILL.md` in `.opencode/sk
    - Unattended (a scheduled or background run — nobody to ask): do not stop here. Capture, continue to phase 5, and stop at `land`'s open PR; the eye gate happens there, with the screenshots embedded.
    - Stop the app when the check is done.
    - A dashboard value that the converter tests cover needs no eye gate; a layout change does.
-5. **Land** — run `land`. Low and medium risk arm auto-merge and merge themselves once the required check is green; high risk stops at the open PR and hands over to `watch-pr`.
+5. **Land** - run `land`. Low and medium risk arm auto-merge and merge themselves once the required check is green; high risk stops at the open PR (never auto-merged). In an interactive run it hands over to `watch-pr`; in an unattended run it reports and stops without starting `watch-pr`.
 
 Never merge a high-risk change, a red required check or a pending one. Never approve, never force-push, never bypass branch protection.
 

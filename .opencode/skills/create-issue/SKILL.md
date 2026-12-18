@@ -130,7 +130,7 @@ On "Create":
 2. `gh issue create --title "<title>" --body-file <temp file> [--label bug] [--label ready] [--label risk:<level>]`, then delete the temp file.
 3. Show the returned number and URL.
 
-Labels: a bug takes `bug` (as its template sets). `ready` and `risk:*` are added only when round 3 settled them — `ready` means the factory may pick it up, so never on an issue with open mandatory questions; a `risk:*` label follows the classification in step 2, and the diff wins over the label when it turns out different. Do not assign or comment, and do not start the work.
+Labels: a bug takes `bug` (as its template sets). `ready` and `risk:*` are added only when round 3 settled them — `ready` means the factory may pick it up, so never on an issue with open mandatory questions; a `risk:*` label follows the classification in step 2, and the diff wins over the label when it turns out different. `risk:high` means human-merge PR lane (never auto-merged): eligible PR-lane high-risk classes (dashboard layout/window change, cross-crate feature/addition, not refactor) may be marked `ready` when clear and small enough, but true-dangerous classes (updater, release/CD, CI/branch protection, security-sensitive code/network listeners/install-dir writes, saved window-config shape, SimConnect interop, cross-crate refactor) must not be marked `ready` for unattended pickup. `ready` is not auto-added to `risk:high` dependents by unblock automation; a human re-adds it after re-evaluation. Do not assign or comment, and do not start the work.
 
 Then one line for the next step:
 - bug with an unknown cause → `analyze-bug`
