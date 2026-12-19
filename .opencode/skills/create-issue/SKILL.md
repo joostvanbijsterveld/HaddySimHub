@@ -119,6 +119,13 @@ Change:
 - [x] No opportunistic refactor outside the goal
 ```
 
+For any issue that changes UI, also add `### UI mockup` after **Out of scope**:
+an image mockup or wireframe with the layout, visual tokens, controls and empty
+state; prefer an image over ASCII art. Ask for it before drafting; without it
+the issue is not ready. Per `docs/factory.md` that fixed mockup makes the intake
+risk `risk:medium`; `land` reclassifies the final diff to `risk:high` if the
+delivered UI deviates from it.
+
 Show the exact title and body, and the proposed labels, to the user before anything is created.
 
 ## 5. Create, only after a yes

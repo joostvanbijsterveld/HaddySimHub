@@ -69,6 +69,11 @@ compile the app, so install them on demand.
   The steps are in `docs/architecture.md`.
 - **Dashboard text** follows the web dashboards the app replaced; the truck
   dashboard is Dutch.
+- **UI changes**: a UI issue fixes the intended screen before planning — an
+  image mockup or wireframe, visual tokens and controls. A PR that closely
+  matches that mockup is `risk:medium` and the agent lands it; a deviation is
+  `risk:high` and stops for human review. Without a fixed mockup the change is
+  high from the start ([`docs/factory.md`](./docs/factory.md#risk-decides-who-lands-it)).
 - **Slint layout widths**: equal `horizontal-stretch` does not mean equal widths —
   a layout starts each element at its content-derived preferred size and only then
   distributes the remaining space by stretch. A card whose longest line is a live
