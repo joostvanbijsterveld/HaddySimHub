@@ -359,7 +359,7 @@ Rules that override the skills where they conflict:
   `scripts/capture-dashboard.sh` (after = this worktree, before = the
   merge-base with `origin/main` in a detached worktree, same `--demo`),
   view them, and continue to `land` so the PR exists with the captures
-  embedded via the `pr-<pr>-evidence` branch; then stop at that open PR —
+  attached to the PR with `gh --attach`; then stop at that open PR —
   the eye gate happens there. If the host tools are missing, the script
   fails naming them and the PR body says "Not captured: <reason>".
 - Land only when the reclassified risk (the diff wins over the label) is

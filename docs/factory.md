@@ -132,7 +132,7 @@ the dashboard check (which classifies from the implemented diff - a label
 says `risk:medium`, the diff makes it high - or via `land`'s standalone
 fallback) also gets before/after demo screenshots, captured unattended by
 `scripts/capture-dashboard.sh` on its own Xvfb display (1680x1050, Linux
-fonts) and embedded in the PR from the `pr-<pr>-evidence` branch; they
+fonts) and attached to the PR with `gh --attach`; they
 inform the human eye gate at the open PR, they do not replace it. For a
 `risk:high` PR-lane run the factory runs local checks, captures the
 evidence, opens/updates the PR, and stops there for human review and merge;
