@@ -23,6 +23,27 @@ pub struct DashboardUi {
     _placement: Option<Timer>,
 }
 
+/// Whether the settings modal is open. Owned here rather than in Slint so the
+/// open/close rules stay unit-testable; the window property only mirrors it.
+#[derive(Default)]
+struct SettingsModal {
+    open: bool,
+}
+
+impl SettingsModal {
+    fn open(&mut self) {
+        self.open = true;
+    }
+
+    fn close(&mut self) {
+        self.open = false;
+    }
+
+    fn is_open(&self) -> bool {
+        self.open
+    }
+}
+
 impl DashboardUi {
     pub fn new() -> Result<Self, Box<dyn Error>> {
         let window = DashboardWindow::new()?;
@@ -33,6 +54,8 @@ impl DashboardUi {
             );
         }
         window.set_dashboard_kind(IDLE_KIND);
+        wire_settings(&window, &Arc::new(Mutex::new(SettingsModal::default())));
+        window.set_settings_open(false);
         let placement = remember_placement(&window);
 
         let weak_window = window.as_weak();
@@ -68,6 +91,31 @@ impl DashboardUi {
         self.window.run()?;
         Ok(())
     }
+}
+
+/// Mirrors settings open/close requests from the window into the
+/// `settings_open` property. Snapshot updates never touch the property, so
+/// the modal stays open (or closed) across dashboard changes.
+fn wire_settings(window: &DashboardWindow, settings: &Arc<Mutex<SettingsModal>>) {
+    let shared = Arc::clone(settings);
+    let weak = window.as_weak();
+    window.on_settings_open_requested(move || {
+        let mut modal = shared.lock().unwrap_or_else(|e| e.into_inner());
+        modal.open();
+        if let Some(window) = weak.upgrade() {
+            window.set_settings_open(modal.is_open());
+        }
+    });
+
+    let shared = Arc::clone(settings);
+    let weak = window.as_weak();
+    window.on_settings_close_requested(move || {
+        let mut modal = shared.lock().unwrap_or_else(|e| e.into_inner());
+        modal.close();
+        if let Some(window) = weak.upgrade() {
+            window.set_settings_open(modal.is_open());
+        }
+    });
 }
 
 /// How often the window placement is checked and, when it changed, saved.
@@ -811,6 +859,66 @@ mod tests {
             redline_fraction: 0.9,
         };
         assert!(gauge_visuals(Some(&invalid)).0.is_empty());
+    }
+
+    #[test]
+    fn settings_modal_starts_closed() {
+        assert!(!SettingsModal::default().is_open());
+    }
+
+    #[test]
+    fn opening_settings_twice_keeps_it_open() {
+        let mut modal = SettingsModal::default();
+        modal.open();
+        modal.open();
+        assert!(modal.is_open());
+    }
+
+    #[test]
+    fn closing_settings_twice_keeps_it_closed() {
+        let mut modal = SettingsModal::default();
+        modal.close();
+        modal.close();
+        assert!(!modal.is_open());
+    }
+
+    #[test]
+    fn settings_modal_opens_and_closes_again() {
+        let mut modal = SettingsModal::default();
+        modal.open();
+        assert!(modal.is_open());
+        modal.close();
+        assert!(!modal.is_open());
+        modal.open();
+        assert!(modal.is_open());
+    }
+
+    #[test]
+    fn settings_requests_drive_the_window_open_state() {
+        // Creating a window needs a display; a headless Linux test host has none
+        // (Windows CI and Xvfb-wrapped runs execute this for real).
+        if cfg!(not(windows)) && std::env::var_os("DISPLAY").is_none() {
+            return;
+        }
+        let ui = DashboardUi::new().unwrap();
+        let window = &ui.window;
+
+        assert!(!window.get_settings_open());
+        window.invoke_settings_open_requested();
+        assert!(window.get_settings_open());
+        // A snapshot update renders behind the modal and must not close it.
+        apply(
+            window,
+            Some(demo_dashboard(DashboardKind::Race)),
+            "DEMO DATA",
+        );
+        assert!(window.get_settings_open());
+        window.invoke_settings_open_requested();
+        assert!(window.get_settings_open());
+        window.invoke_settings_close_requested();
+        assert!(!window.get_settings_open());
+        window.invoke_settings_close_requested();
+        assert!(!window.get_settings_open());
     }
 
     #[test]
