@@ -100,6 +100,7 @@ impl<B: AudioBackend> CoachEngine<B> {
         self.current_lap = completed_lap;
         self.current_track = track_id.to_string();
         if let Some(corner) = self.segmenter.flush() {
+            self.completed_corners.push(corner.clone());
             let _ = self.evaluate_corner(corner);
         }
         if !corners.is_empty() {
@@ -422,6 +423,70 @@ mod tests {
             stored.corners[0].corner_index, first[0].corner_index,
             "the seeded reference must survive a second unmatched corner"
         );
+    }
+
+    fn push_partial_corner(engine: &mut CoachEngine<RecordingBackend>, lap: u32) {
+        // Straight approach
+        for i in 0..15 {
+            let t = lap as u64 * 10000 + i * 16;
+            engine.push_sample(sample(lap, t, i as f32 * 0.01, 180.0, 0.0, 0.0, 0.8));
+        }
+        // Turn-in: keep steering above steer_off so the corner stays open.
+        for i in 0..8 {
+            let t = lap as u64 * 10000 + 240 + i * 16;
+            engine.push_sample(sample(
+                lap,
+                t,
+                0.15 + i as f32 * 0.01,
+                150.0 - i as f32 * 4.0,
+                0.5,
+                0.35,
+                0.0,
+            ));
+        }
+    }
+
+    #[test]
+    fn a_corner_flushed_at_lap_end_is_returned_once_with_its_samples() {
+        let mut engine = CoachEngine::with_backend(RecordingBackend::default());
+        push_partial_corner(&mut engine, 1);
+        assert!(engine.take_completed_corners().is_empty());
+
+        engine.finish_lap("monza", 1, &[]);
+
+        let flushed = engine.take_completed_corners();
+        assert_eq!(flushed.len(), 1);
+        assert!(flushed[0].samples.len() >= 8);
+        assert!(flushed[0].samples.iter().any(|s| s.steer_abs() >= 0.3));
+        assert!(engine.take_completed_corners().is_empty());
+    }
+
+    #[test]
+    fn finish_lap_without_an_in_progress_corner_adds_no_completed_corner() {
+        let mut engine = CoachEngine::with_backend(RecordingBackend::default());
+        for i in 0..15 {
+            engine.push_sample(sample(1, i * 16, i as f32 * 0.01, 180.0, 0.0, 0.0, 0.8));
+        }
+        assert!(engine.take_completed_corners().is_empty());
+
+        engine.finish_lap("monza", 1, &[]);
+
+        assert!(engine.take_completed_corners().is_empty());
+    }
+
+    #[test]
+    fn an_already_taken_corner_is_not_duplicated_by_finish_lap() {
+        let mut engine = CoachEngine::with_backend(RecordingBackend::default());
+        let events = drive_corner(&mut engine, 1, true);
+        assert!(!events.is_empty());
+        let corners = engine.take_completed_corners();
+        assert_eq!(corners.len(), 1);
+        let debrief_before = engine.debrief_events().len();
+
+        engine.finish_lap("monza", 1, &corners);
+
+        assert!(engine.take_completed_corners().is_empty());
+        assert_eq!(engine.debrief_events().len(), debrief_before);
     }
 
     #[test]
