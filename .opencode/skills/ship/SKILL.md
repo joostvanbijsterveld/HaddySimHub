@@ -13,6 +13,8 @@ Everything in English, as in the phase skills.
 
 Read and follow `.agents/shared/intake.md` and `docs/factory.md`. Categories: **Issue** (required), **Bug analysis** (an analysis from this session or `.agents/plans/<key>.analysis.md`), **Plan file** (an existing `.agents/plans/<key>.md`: start at phase 3), **Description** (no issue yet → create one first, `gh issue create`). One issue per run; several → one run each.
 
+For a UI change, also follow `.agents/shared/ui-mockup.md`; a missing image mockup stops before `plan` and is handed to `refine`.
+
 Say the issue, the risk and the size budget at the start, so the user can see how far the run will go.
 
 Then run the worktree sweep from `.agents/shared/worktree.md` once, before phase 1: merges between sessions are cleaned here instead of being carried along. Its one-line result goes in the report. The phases run their own sweeps too; this one is what catches a run that stops before `implement`.
@@ -31,6 +33,7 @@ Run each phase by reading and following that skill's `SKILL.md` in `.opencode/sk
    - Capture before/after screenshots of the affected dashboard (`race`, `rally`, `truck` or `flight`) on the same demo data with `scripts/capture-dashboard.sh --demo <kind> --output <png> --dir <worktree>` (own Xvfb, 1680×1050; `--bin` skips the build). Name the outputs `<kind>-before.png` and `<kind>-after.png` and name both paths in the report — `land` embeds exactly those files. After = the worktree; before = a detached worktree at `<base>` = the merge-base of the worktree branch with `origin/main` (`git worktree add --detach <tmp> <base>`), removed again after the capture. View both PNGs with the read tool and compare labels, values, units and layout; say when a difference is intended. One pair per affected dashboard: a shared component (header, metric cards) changes every dashboard, so capture each kind it can change — or name in the report the kind(s) judged representative and why.
    - If the capture script fails, the report's Dashboard check line says `not captured: <reason>` and `land` writes the same in the PR; a live fallback (next bullet) is only for a host with a real display. Never present a PR as captured when it is not.
    - Where bash/Xvfb is unavailable (a Windows interactive host), start the app live instead: `cargo run -p simhub-app -- --no-update --demo <kind>`. Check the window at 1680×1050.
+   - Compare the after capture with the image mockup named in the issue per `.agents/shared/ui-mockup.md`; a deviation is a gate, not a styling opinion.
    - Interactive: show the user both captures (or the live window) and ask once: **Looks right** (Recommended) or **Change** (the user says what). A change within the plan's goal → make it with the rules of `implement` step 2, re-run the affected tests, capture again, and ask again. A change outside the goal → a follow-up, not this PR.
    - Unattended (a scheduled or background run — nobody to ask): do not stop here. Capture, continue to phase 5, and stop at `land`'s open PR; the eye gate happens there, with the screenshots embedded.
    - Stop the app when the check is done.

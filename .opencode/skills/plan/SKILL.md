@@ -15,7 +15,7 @@ Read and follow `.agents/shared/intake.md`. Categories: **Issue**, **Bug analysi
 
 ## 1. Read before planning
 
-A plan built on unread code is fiction.
+A plan built on unread code is fiction. For a UI change, follow `.agents/shared/ui-mockup.md`: the image fixed in the issue is the visual contract; without it, stop and offer `refine`.
 - Read every file the change will touch, plus its tests. Note the conventions there: that is how the change should look.
 - Grep every caller and every sibling of the code you'll change. Same pattern elsewhere → in scope or explicitly out of scope, never unmentioned. Every decoder, converter, feed and dashboard that follows the same shape is a sibling. Mentioned is not included: a sibling is in scope only when the goal is not met without it (it shares the root cause, or the issue's scenario runs through it). A sibling with its own, separate defect is a follow-up.
 - Check `AGENTS.md`, `docs/` and the ADRs for pitfalls, test commands and known failures.

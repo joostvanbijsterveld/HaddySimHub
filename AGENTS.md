@@ -96,7 +96,7 @@ compile the app, so install them on demand.
 - **Project skills and agents**: workflow skills live in `.opencode/skills/<id>/SKILL.md`
   and subagents in `.opencode/agents/<id>.md`; both are committed, and the shared
   rules they read are in `.agents/shared/` (`intake`, `issue-status`, `design-review`,
-  `evidence`). Plans, bug analyses and refinement files go to `.agents/plans/`, which
+  `evidence`, `ui-mockup`). Plans, bug analyses and refinement files go to `.agents/plans/`, which
   stays local (git-ignored). Claude-specific personal settings and IDE scratch files
   under `.claude/` stay ignored.
 - **Issues** live in this repository (`joostvanbijsterveld/HaddySimHub`), as `.agents/shared/intake.md`

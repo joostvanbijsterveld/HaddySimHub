@@ -58,7 +58,8 @@ against the final diff.
 | high | the self-updater, release and CD workflows, branch protection and CI, security-sensitive code (network listeners, install-dir writes), the saved window-config shape, SimConnect interop, a dashboard **layout** or window change without a mockup fixed in the issue or whose PR deviates from it, a cross-crate feature or refactor | you, after reading the PR |
 
 A UI change fixes the intended UI in its issue before planning: a mockup or
-wireframe with the layout, visual tokens and controls, preferably as an image.
+wireframe with the layout, visual tokens and controls, preferably as an image
+(see `.agents/shared/ui-mockup.md`).
 At intake a change with that mockup is `risk:medium` and eligible for `ready`;
 `land` compares the delivered UI with the mockup. A close match stays medium and
 the agent arms auto-merge. A deviation makes the final diff high and stops for

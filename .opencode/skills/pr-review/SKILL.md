@@ -13,6 +13,8 @@ Bug-fix PR → also check, as part of step 4: the fix sits at the root cause (th
 
 Dependency-update PR (bot author, or the diff touches only `Cargo.toml`, `Cargo.lock`, `deny.toml` and small adaptations) → the "issue" is the PR body plus the repo's own update rulebook, if it has one (look in `AGENTS.md`, `docs/`, `.github/`, the skills dirs); skip the issue question in step 0 and run step 4b on top of the generic checks.
 
+For a UI change, also follow `.agents/shared/ui-mockup.md`. Compare the delivered UI (the diff and PR screenshots when present) with the image fixed in the issue; a deviation is a blocking finding unless the issue or plan was updated first.
+
 ## 0. Whose PR, then the issue
 
 **Colleague's PR or your own.** First find the target (step 1) and compare the PR author with the logged-in user (`gh api user --jq .login`). Your own PR gets the same full review: a self-review before a colleague looks, never a replacement for their approval. The output then says so in its verdict line, and **Questions for the author** become open points for yourself. The review stays read-only; fixes are a separate task, and `watch-pr <n>` follows the comments afterwards.

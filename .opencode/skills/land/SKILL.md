@@ -16,7 +16,7 @@ Stop before any git write when:
 - A merge or rebase is in progress, or there are conflict markers in the diff.
 - There is no issue. Follow `.agents/shared/intake.md`: `land` needs an **Issue** to close. No issue → offer to create one (`gh issue create`), and stop until it exists.
 
-Read `docs/factory.md` and classify the risk from the issue labels and the diff; the diff wins. The landing step depends on it, so say the risk and why in the report.
+Read `docs/factory.md` and classify the risk from the issue labels and the diff; the diff wins. The landing step depends on it, so say the risk and why in the report. For a UI change, also follow `.agents/shared/ui-mockup.md`: compare the final UI with the issue image before classifying. A close match is `risk:medium`; a deviation is `risk:high` and stops at the open PR.
 
 **Worktree sweep.** Run the sweep from `.agents/shared/worktree.md` before committing or pushing, and include its one-line result in the Output. When the sweep removes this branch's worktree — its PR is already merged — there is nothing to land: stop after the sweep and say so. Never remove the worktree at the end of this skill while its PR is still open; `watch-pr` may still need it for fixes.
 
