@@ -12,6 +12,7 @@ Cargo.toml                    workspace manifest; rust-toolchain.toml pins Rust
 ├── crates/simhub-app/         the HaddySimHub executable: startup, logging, runner thread
 ├── crates/simhub-games/       the supported games and their feed threads
 ├── crates/simhub-coach/       ACC coaching engine: normalized samples in, events out (ADR-0007)
+├── crates/simhub-laplog/      per-corner lap comparison against the best-ever lap (storage not wired yet)
 ├── crates/simhub-telemetry/   reading each game's source: decoders and acquisition
 ├── crates/simhub-model/       the display contract (DisplayUpdate) and telemetry structs
 ├── crates/simhub-convert/     telemetry → DisplayUpdate, one module per game

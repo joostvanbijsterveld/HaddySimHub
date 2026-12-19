@@ -54,8 +54,17 @@ against the final diff.
 | Risk | Examples | Who merges |
 | --- | --- | --- |
 | low | documentation, `AGENTS.md`, `.opencode/` and `.agents/` text, tests only, dashboard label or format text, one decoder field with its unit test, patch dependency updates | the agent, when the required check is green |
-| medium | a new game reader, feed or converter, a new dashboard **value** crossing crates with a converter test, a new dependency (minor), a small refactor inside one crate | the agent, when the required check is green and the internal review left nothing blocking |
-| high | the self-updater, release and CD workflows, branch protection and CI, security-sensitive code (network listeners, install-dir writes), the saved window-config shape, SimConnect interop, a dashboard **layout** or window change, a cross-crate feature or refactor | you, after reading the PR |
+| medium | a new game reader, feed or converter, a new dashboard **value** crossing crates with a converter test, a dashboard **layout** or window change whose issue fixes the UI in a mockup and whose PR matches it, a new dependency (minor), a small refactor inside one crate | the agent, when the required check is green and the internal review left nothing blocking |
+| high | the self-updater, release and CD workflows, branch protection and CI, security-sensitive code (network listeners, install-dir writes), the saved window-config shape, SimConnect interop, a dashboard **layout** or window change without a mockup fixed in the issue or whose PR deviates from it, a cross-crate feature or refactor | you, after reading the PR |
+
+A UI change fixes the intended UI in its issue before planning: a mockup or
+wireframe with the layout, visual tokens and controls, preferably as an image
+(see `.agents/shared/ui-mockup.md`).
+At intake a change with that mockup is `risk:medium` and eligible for `ready`;
+`land` compares the delivered UI with the mockup. A close match stays medium and
+the agent arms auto-merge. A deviation makes the final diff high and stops for
+your review; without a fixed mockup the change is high from the start and
+follows the high-risk PR lane below.
 
 Two landing lanes:
 
@@ -132,7 +141,7 @@ the dashboard check (which classifies from the implemented diff - a label
 says `risk:medium`, the diff makes it high - or via `land`'s standalone
 fallback) also gets before/after demo screenshots, captured unattended by
 `scripts/capture-dashboard.sh` on its own Xvfb display (1680x1050, Linux
-fonts) and embedded in the PR from the `pr-<pr>-evidence` branch; they
+fonts) and attached to the PR with `gh --attach`; they
 inform the human eye gate at the open PR, they do not replace it. For a
 `risk:high` PR-lane run the factory runs local checks, captures the
 evidence, opens/updates the PR, and stops there for human review and merge;

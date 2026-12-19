@@ -1,0 +1,9 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // No search provider is configured on the factory host, and V2 asks the
+  // user to select one on first websearch use. Headless, that input request
+  // cancels the whole run ("Cancelled a request for input this run cannot
+  // answer: Web Search"). Removing the tool keeps unattended runs alive;
+  // webfetch stays available. See issue #526.
+  "websearch": false
+}

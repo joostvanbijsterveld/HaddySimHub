@@ -15,6 +15,8 @@ A plan file on disk is required: the path in the args, one the user names, or �
 
 No plan file → stop before any edit. Say so in one line and offer: *"There is no plan file. Shall I write one with `plan`? (a small plan for a small change)"* A plan that exists only in the conversation → offer to write it to a file first, then continue from that file.
 
+For a UI change, also read `.agents/shared/ui-mockup.md` and build against the image mockup named in the issue or plan. Do not invent layout details the mockup does not settle; a deviation needs an issue/plan update first.
+
 | Rationalization | Reality |
 |---|---|
 | "The user said no plan is needed" | Invoking this skill is asking for plan-based work. Offer the plan; for a two-line change it is a ten-line plan. |
