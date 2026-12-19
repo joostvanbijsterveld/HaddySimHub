@@ -5028,6 +5028,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "simhub-laplog"
+version = "0.1.0"
+dependencies = [
+ "simhub-coach",
+]
+
+[[package]]
 name = "simhub-model"
 version = "0.1.0"
 
