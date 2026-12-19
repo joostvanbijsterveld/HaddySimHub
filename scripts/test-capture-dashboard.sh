@@ -132,14 +132,14 @@ prose_check "daily prompt heredoc carries the capture bullet" \
     bash -c "awk '/^build_prompt/,/^EOF\$/' '$ROOT/scripts/daily-factory.sh' | grep -q capture-dashboard"
 prose_check "ship phase 4 names the capture script and failure behaviour" \
     bash -c "sed -n '/Dashboard check/,/Land.*run .land./p' '$ROOT/.opencode/skills/ship/SKILL.md' | grep -q capture-dashboard && sed -n '/Dashboard check/,/Land.*run .land./p' '$ROOT/.opencode/skills/ship/SKILL.md' | grep -q 'not captured'"
-prose_check "land names the evidence branch and Not captured fallback" \
-    bash -c "grep -q 'pr-<pr>-evidence' '$ROOT/.opencode/skills/land/SKILL.md' && grep -q '^## Screenshots' '$ROOT/.opencode/skills/land/SKILL.md' && grep -q 'raw.githubusercontent.com' '$ROOT/.opencode/skills/land/SKILL.md' && grep -q 'Not captured' '$ROOT/.opencode/skills/land/SKILL.md'"
-prose_check "PR template names the evidence branch and the fallback" \
-    bash -c "grep -q 'pr-<pr>-evidence' '$ROOT/.github/pull_request_template.md' && grep -q '^## Screenshots' '$ROOT/.github/pull_request_template.md' && grep -q 'Not captured' '$ROOT/.github/pull_request_template.md'"
+prose_check "land names gh --attach and Not captured fallback" \
+    bash -c "grep -q -- '--attach' '$ROOT/.opencode/skills/land/SKILL.md' && grep -q '^## Screenshots' '$ROOT/.opencode/skills/land/SKILL.md' && grep -q 'Not captured' '$ROOT/.opencode/skills/land/SKILL.md' && ! grep -q 'pr-<pr>-evidence' '$ROOT/.opencode/skills/land/SKILL.md'"
+prose_check "PR template names --attach and the fallback" \
+    bash -c "grep -q -- '--attach' '$ROOT/.github/pull_request_template.md' && grep -q '^## Screenshots' '$ROOT/.github/pull_request_template.md' && grep -q 'Not captured' '$ROOT/.github/pull_request_template.md' && ! grep -q 'pr-<pr>-evidence' '$ROOT/.github/pull_request_template.md'"
 prose_check "AGENTS.md names the capture prerequisites" \
     bash -c "grep -q 'xvfb x11-apps ffmpeg' '$ROOT/AGENTS.md' && grep -q 'libxkbcommon-x11-0' '$ROOT/AGENTS.md'"
-prose_check "daily prompt heredoc carries merge-base and evidence wording" \
-    bash -c "awk '/^build_prompt/,/^EOF\$/' '$ROOT/scripts/daily-factory.sh' | grep -q 'merge-base' && awk '/^build_prompt/,/^EOF\$/' '$ROOT/scripts/daily-factory.sh' | grep -q 'pr-<pr>-evidence'"
+prose_check "daily prompt heredoc carries merge-base and attach wording" \
+    bash -c "awk '/^build_prompt/,/^EOF\$/' '$ROOT/scripts/daily-factory.sh' | grep -q 'merge-base' && awk '/^build_prompt/,/^EOF\$/' '$ROOT/scripts/daily-factory.sh' | grep -q -- '--attach'"
 prose_check "factory.md names the capture script" \
     bash -c "grep -q capture-dashboard '$ROOT/docs/factory.md'"
 
