@@ -119,6 +119,10 @@ Change:
 - [x] No opportunistic refactor outside the goal
 ```
 
+For any issue that changes UI, follow `.agents/shared/ui-mockup.md`: ask for
+the image before drafting and add `### UI mockup` after **Out of scope**, with
+the image embedded from `docs/mockups/`. Without it the issue is not ready.
+
 Show the exact title and body, and the proposed labels, to the user before anything is created.
 
 ## 5. Create, only after a yes

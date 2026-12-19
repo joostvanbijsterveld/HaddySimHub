@@ -13,7 +13,7 @@ Everything in English.
 
 Read and follow `.agents/shared/intake.md`. Categories: **Issue**, **Description** (an assignment without a ticket).
 
-Also read, when they exist, `.agents/plans/<key>.analysis.md` and `<key>.refinement.md` from an earlier run.
+Also read, when they exist, `.agents/plans/<key>.analysis.md` and `<key>.refinement.md` from an earlier run. For a UI change, also read `.agents/shared/ui-mockup.md`; a missing image mockup is a missing readiness dimension.
 
 ## 1. Ground it in the code
 

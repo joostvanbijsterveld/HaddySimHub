@@ -69,6 +69,11 @@ compile the app, so install them on demand.
   The steps are in `docs/architecture.md`.
 - **Dashboard text** follows the web dashboards the app replaced; the truck
   dashboard is Dutch.
+- **UI changes**: a UI issue fixes the intended screen before planning — an
+  image mockup or wireframe, visual tokens and controls. A PR that closely
+  matches that mockup is `risk:medium` and the agent lands it; a deviation is
+  `risk:high` and stops for human review. Without a fixed mockup the change is
+  high from the start ([`docs/factory.md`](./docs/factory.md#risk-decides-who-lands-it)).
 - **Slint layout widths**: equal `horizontal-stretch` does not mean equal widths —
   a layout starts each element at its content-derived preferred size and only then
   distributes the remaining space by stretch. A card whose longest line is a live
@@ -91,7 +96,7 @@ compile the app, so install them on demand.
 - **Project skills and agents**: workflow skills live in `.opencode/skills/<id>/SKILL.md`
   and subagents in `.opencode/agents/<id>.md`; both are committed, and the shared
   rules they read are in `.agents/shared/` (`intake`, `issue-status`, `design-review`,
-  `evidence`). Plans, bug analyses and refinement files go to `.agents/plans/`, which
+  `evidence`, `ui-mockup`). Plans, bug analyses and refinement files go to `.agents/plans/`, which
   stays local (git-ignored). Claude-specific personal settings and IDE scratch files
   under `.claude/` stay ignored.
 - **Issues** live in this repository (`joostvanbijsterveld/HaddySimHub`), as `.agents/shared/intake.md`
