@@ -337,6 +337,10 @@ Rules that override the skills where they conflict:
   (__ISSUE_URL__). Do not pick a different issue and do not start a second.
   The wrapper script runs further issues in later invocations; this
   invocation is only for this issue.
+- Never call web-search or web-fetch tools: headless, they raise an
+  input request this run cannot answer and OpenCode cancels the whole
+  run (observed on #522, 2026-12-19). Use the code in this checkout,
+  the crate sources under ~/.cargo/registry and the repo docs instead.
 - Read .opencode/skills/ship/SKILL.md and run `ship` for this issue,
   following the phase skills it chains (analyze-bug when the cause is
   unknown, plan, implement, land), subject to the overrides below.
@@ -579,7 +583,9 @@ run_one_issue() {
 
     RUN_LOG="$REPO/log/factory-run-$(date '+%Y%m%d-%H%M%S').log"
     log "Starting opencode run for #$ISSUE_N (timeout ${TIMEOUT}s, log: $RUN_LOG)"
-    timeout -k 60s "$TIMEOUT" opencode run --auto --dir "$FACTORY_WT" "$(cat "$PROMPT_FILE")" \
+    # OpenCode V2 has no --dir flag on `run`; the working directory
+    # selects the project, so cd into the factory worktree instead.
+    (cd "$FACTORY_WT" && timeout -k 60s "$TIMEOUT" opencode run --auto "$(cat "$PROMPT_FILE")") \
         >"$RUN_LOG" 2>&1
     RUN_RC=$?
     log "opencode run exited with $RUN_RC"
