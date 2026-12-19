@@ -1036,6 +1036,10 @@ export component DashboardWindow inherits Window {
     in property <string> brake_trace;
     in property <string> clutch_trace;
     in property <string> throttle_trace;
+    in property <bool> settings_open: false;
+
+    callback settings_open_requested;
+    callback settings_close_requested;
 
     title: root.title_text;
     min-width: 1440px;
@@ -1051,7 +1055,7 @@ export component DashboardWindow inherits Window {
         HorizontalLayout {
             height: 40px;
             spacing: 10px;
-            Text { text: ""; width: 350px; }
+            Text { text: ""; width: 360px; }
             Text {
                 text: root.clock_text;
                 color: #ffffff;
@@ -1067,8 +1071,31 @@ export component DashboardWindow inherits Window {
                 font-size: 15px;
                 font-weight: 700;
                 horizontal-alignment: right;
-                width: 350px;
+                width: 310px;
                 vertical-alignment: center;
+            }
+            Rectangle {
+                width: 40px;
+                background: settings-touch.has-hover ? #34374a : transparent;
+                border-radius: 8px;
+
+                Text {
+                    text: "⚙";
+                    width: parent.width;
+                    height: parent.height;
+                    color: #d1d8e6;
+                    font-size: 22px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                settings-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.settings_open_requested();
+                        settings-keys.focus();
+                    }
+                }
             }
         }
 
@@ -1474,6 +1501,101 @@ export component DashboardWindow inherits Window {
                 horizontal-alignment: center;
             }
         }
+        }
+    }
+
+    settings-keys := FocusScope {
+        // Focus is requested programmatically (gear/panel clicks); without this
+        // the scope would swallow the window's first press to take focus.
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.settings_open) {
+                root.settings_close_requested();
+                accept
+            } else {
+                reject
+            }
+        }
+    }
+
+    if root.settings_open: Rectangle {
+        width: root.width;
+        height: root.height;
+        background: #00000099;
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => root.settings_close_requested();
+        }
+
+        Rectangle {
+            width: 560px;
+            height: 400px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: #252840;
+            border-width: 1px;
+            border-color: #3c4059;
+            border-radius: 12px;
+
+            TouchArea {
+                clicked => {
+                    settings-keys.focus();
+                }
+            }
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 16px;
+
+                HorizontalLayout {
+                    height: 36px;
+                    spacing: 10px;
+
+                    Text {
+                        text: "Settings";
+                        color: #ffffff;
+                        font-size: 22px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+
+                    Rectangle {
+                        width: 36px;
+                        background: close-touch.has-hover ? #34374a : transparent;
+                        border-radius: 8px;
+
+                        Text {
+                            text: "×";
+                            width: parent.width;
+                            height: parent.height;
+                            color: #d1d8e6;
+                            font-size: 24px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        close-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => root.settings_close_requested();
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 12px;
+                    // Settings sections from #500 (coach mode) and #521 (diagnostics) are added here.
+                    // They must not take keyboard focus: Escape-close only works while the
+                    // settings-keys FocusScope above holds focus, so a focusable control
+                    // needs that scope restructured to wrap this panel first.
+                    Text {
+                        text: "Settings will appear here.";
+                        color: #aeb5c6;
+                        font-size: 16px;
+                    }
+                }
+            }
         }
     }
 }
