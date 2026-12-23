@@ -117,6 +117,10 @@ and runs the agent there, so the branch or uncommitted work an interactive
 session left in the main checkout cannot block a scheduled run. Do not work
 in the factory worktree by hand; uncommitted changes to tracked files
 there abort the run. Untracked files anywhere only warn.
+Scheduled runs that process no issue (including a lock-contention skip) stay
+silent to cron; routine details remain in `log/factory-daily.log`. A run that
+processes work emits one final summary, and fatal errors remain on stderr.
+Manual `--dry-run` output remains visible.
 
 An issue blocked by the one just merged joins the same run: the script
 promotes dependents synchronously on every confirmed close — every blocker
