@@ -128,7 +128,14 @@ mkdir -p "$REPO/log" || { echo "cannot create $REPO/log" >&2; exit 1; }
 LOG="$REPO/log/factory-daily.log"
 
 log() {
-    printf '[%s] %s\n' "$(date '+%F %T %Z')" "$*" | tee -a "$LOG"
+    printf '[%s] %s\n' "$(date '+%F %T %Z')" "$*" >>"$LOG"
+}
+
+# Reports are reserved for manual dry runs and a completed run that
+# processed work. Routine scheduled-run details stay in the daily log.
+report() {
+    log "$@"
+    printf '[%s] %s\n' "$(date '+%F %T %Z')" "$*"
 }
 
 # One run at a time on this host.
@@ -140,6 +147,7 @@ fi
 
 abort() {
     log "ERROR: $*"
+    printf 'ERROR: %s\n' "$*" >&2
     exit 1
 }
 
@@ -402,30 +410,30 @@ if [ "$DRY_RUN" -eq 1 ]; then
     if [ -n "$ISSUE_OVERRIDE" ]; then
         pick_issue
         if [ -z "${PICK:-}" ]; then
-            log "Dry run: issue #$ISSUE_OVERRIDE already has an open PR; nothing would run."
+            report "Dry run: issue #$ISSUE_OVERRIDE already has an open PR; nothing would run."
             exit 0
         fi
         FIRST_N="$(printf '%s' "$PICK" | cut -f1)"
         FIRST_TITLE="$(printf '%s' "$PICK" | cut -f2)"
         FIRST_URL="$(printf '%s' "$PICK" | cut -f3)"
         build_prompt "$FIRST_N" "$FIRST_TITLE" "$FIRST_URL" "$PROMPT_FILE"
-        log "Dry run: would run opencode run --auto for #$FIRST_N only (timeout ${TIMEOUT}s per issue). Prompt:"
+        report "Dry run: would run opencode run --auto for #$FIRST_N only (timeout ${TIMEOUT}s per issue). Prompt:"
         sed 's/^/    /' "$PROMPT_FILE" | tee -a "$LOG"
         exit 0
     fi
 
     list_queue
     if [ ! -s "$WORK/queue.tsv" ]; then
-        log "Dry run: no eligible ready low/medium/high issue; nothing would run."
+        report "Dry run: no eligible ready low/medium/high issue; nothing would run."
         exit 0
     fi
-    log "Dry run: queue in pick order (the run drains it oldest-first until empty, a token limit, a systemic failure, or FACTORY_MAX_ISSUES=${MAX_ISSUES}, timeout ${TIMEOUT}s per issue):"
+    report "Dry run: queue in pick order (the run drains it oldest-first until empty, a token limit, a systemic failure, or FACTORY_MAX_ISSUES=${MAX_ISSUES}, timeout ${TIMEOUT}s per issue):"
     awk -F '\t' '{printf "    %d. #%s %s (%s)\n", NR, $1, $2, $3}' "$WORK/queue.tsv" | tee -a "$LOG"
     FIRST_LINE="$(head -n 1 "$WORK/queue.tsv")"
     build_prompt "$(printf '%s' "$FIRST_LINE" | cut -f1)" \
         "$(printf '%s' "$FIRST_LINE" | cut -f2)" \
         "$(printf '%s' "$FIRST_LINE" | cut -f3)" "$PROMPT_FILE"
-    log "Dry run: prompt for the first issue:"
+    report "Dry run: prompt for the first issue:"
     sed 's/^/    /' "$PROMPT_FILE" | tee -a "$LOG"
     exit 0
 fi
@@ -689,10 +697,23 @@ while :; do
     case "$RUN_ONE_RC" in
         0) continue ;;
         1) STOP_REASON="token/usage limit"; break ;;
-        2) STOP_REASON="agent failure or timeout"; FINAL_RC=1; break ;;
-        *) STOP_REASON="unexpected run result $RUN_ONE_RC"; FINAL_RC=1; break ;;
+        2)
+            STOP_REASON="agent failure or timeout"
+            FINAL_RC=1
+            printf 'ERROR: Daily factory run stopped after issue #%s: %s.\n' "$ISSUE_N" "$STOP_REASON" >&2
+            break ;;
+        *)
+            STOP_REASON="unexpected run result $RUN_ONE_RC"
+            FINAL_RC=1
+            printf 'ERROR: Daily factory run stopped after issue #%s: %s.\n' "$ISSUE_N" "$STOP_REASON" >&2
+            break ;;
     esac
 done
 
-log "Daily factory run finished: processed=$PROCESSED merged=$MERGED handed_over=$HANDED_OVER (${STOP_REASON})."
+SUMMARY="Daily factory run finished: processed=$PROCESSED merged=$MERGED handed_over=$HANDED_OVER (${STOP_REASON})."
+if [ "$PROCESSED" -gt 0 ]; then
+    report "$SUMMARY"
+else
+    log "$SUMMARY"
+fi
 exit "$FINAL_RC"
