@@ -72,6 +72,8 @@
 #                             one run (default 0 = no cap: drain the
 #                             queue until empty, a token limit, or a
 #                             systemic failure).
+#   FACTORY_RUN_LOG_FILE      Optional per-invocation copy of daily log
+#                             lines, used by the cron wrapper.
 #   FACTORY_UNBLOCK_GRACE_SECONDS
 #                             One wait of this many seconds before
 #                             declaring the queue drained while an
@@ -126,9 +128,15 @@ esac
 
 mkdir -p "$REPO/log" || { echo "cannot create $REPO/log" >&2; exit 1; }
 LOG="$REPO/log/factory-daily.log"
+INVOCATION_LOG="${FACTORY_RUN_LOG_FILE:-}"
 
 log() {
-    printf '[%s] %s\n' "$(date '+%F %T %Z')" "$*" >>"$LOG"
+    local line
+    line="[$(date '+%F %T %Z')] $*"
+    printf '%s\n' "$line" >>"$LOG"
+    if [ -n "$INVOCATION_LOG" ] && [ "$INVOCATION_LOG" != "$LOG" ]; then
+        printf '%s\n' "$line" >>"$INVOCATION_LOG"
+    fi
 }
 
 # Reports are reserved for manual dry runs and a completed run that
@@ -238,31 +246,35 @@ refresh_lists() {
 # an open PR carrying `Fixes #<n>`).
 pick_issue() {
     refresh_lists
+    local PICK_DIAGNOSTICS="$WORK/pick-diagnostics.txt"
+    : >"$PICK_DIAGNOSTICS"
     if [ -n "$ISSUE_OVERRIDE" ]; then
         gh issue view "$ISSUE_OVERRIDE" --json number,title,url,state \
             >"$WORK/override.json" 2>/dev/null ||
             abort "issue #$ISSUE_OVERRIDE not found"
         [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["state"])' "$WORK/override.json")" = "OPEN" ] ||
             abort "issue #$ISSUE_OVERRIDE is not open"
-        PICK="$(python3 - "$WORK/override.json" "$WORK/prs.json" <<'PY'
+        PICK="$(python3 - "$WORK/override.json" "$WORK/prs.json" "$PICK_DIAGNOSTICS" <<'PY'
 import json, re, sys
 
 issue = json.load(open(sys.argv[1]))
 prs = json.load(open(sys.argv[2]))
+diagnostics = open(sys.argv[3], "w")
 n = issue["number"]
 for pr in prs:
     if re.search(rf"fixes\s+#{n}\b", (pr.get("body") or "") + " " + (pr.get("title") or ""), re.I):
-        print(f"issue #{n} already has open PR #{pr['number']}", file=sys.stderr)
+        print(f"issue #{n} already has open PR #{pr['number']}", file=diagnostics)
         sys.exit(0)
 print(f"{n}\t{issue['title']}\t{issue['url']}")
 PY
 )"
     else
-        PICK="$(python3 - "$WORK/issues.json" "$WORK/prs.json" <<'PY'
+        PICK="$(python3 - "$WORK/issues.json" "$WORK/prs.json" "$PICK_DIAGNOSTICS" <<'PY'
 import json, re, sys
 
 issues = json.load(open(sys.argv[1]))
 prs = json.load(open(sys.argv[2]))
+diagnostics = open(sys.argv[3], "w")
 open_fixes = set()
 for pr in prs:
     for m in re.finditer(r"fixes\s+#(\d+)\b", (pr.get("body") or "") + " " + (pr.get("title") or ""), re.I):
@@ -281,7 +293,7 @@ def eligible(issue):
 candidates = [i for i in issues if eligible(i)]
 for i in issues:
     if i not in candidates:
-        print(f"skip #{i['number']} ({', '.join(sorted(l['name'] for l in i['labels'])) or 'no labels'})", file=sys.stderr)
+        print(f"skip #{i['number']} ({', '.join(sorted(l['name'] for l in i['labels'])) or 'no labels'})", file=diagnostics)
 candidates.sort(key=lambda i: (i["createdAt"], i["number"]))
 if candidates:
     i = candidates[0]
@@ -289,6 +301,9 @@ if candidates:
 PY
 )"
     fi
+    while IFS= read -r diagnostic; do
+        log "$diagnostic"
+    done <"$PICK_DIAGNOSTICS"
 }
 
 # Dry run only: write every eligible candidate, in pick order, as
@@ -625,13 +640,17 @@ run_one_issue() {
     fi
     HANDED_OVER=$((HANDED_OVER + 1))
 
-    if [ "$TOKEN_HIT" -eq 1 ]; then
-        log "Token/usage limit reached on #$ISSUE_N; stopping the run with the rest of the queue untouched."
-        return 1
-    fi
     if [ "$RUN_RC" -eq 124 ]; then
         log "opencode run for #$ISSUE_N timed out; stopping the run."
         return 2
+    fi
+    if [ "$RUN_RC" -ne 0 ]; then
+        log "Agent failed on #$ISSUE_N with exit $RUN_RC despite outcome: $OUTCOME"
+        return 2
+    fi
+    if [ "$TOKEN_HIT" -eq 1 ]; then
+        log "Token/usage limit reached on #$ISSUE_N; stopping the run with the rest of the queue untouched."
+        return 1
     fi
     case "$OUTCOME" in
         FACTORY-OUTCOME:\ merged*)
