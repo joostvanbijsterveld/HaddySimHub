@@ -1,4 +1,4 @@
-//! Remembers where the dashboard window was, so it reopens on the same monitor
+//! Remembers where the windows were, so they reopen on the same monitor
 //! of a multi-monitor rig, at the same size and maximized state.
 //!
 //! Positions and sizes are physical pixels, which is what Windows stores and
@@ -54,10 +54,20 @@ impl WindowState {
     }
 }
 
-/// `%APPDATA%\HaddySimHub\window.json`.
+/// `%APPDATA%\HaddySimHub\window.json` (the dashboard window).
 pub fn default_path() -> Option<PathBuf> {
+    path_named("window.json")
+}
+
+/// `%APPDATA%\HaddySimHub\debrief-window.json` (the debrief window; its own
+/// file so the dashboard's `window.json` shape stays untouched).
+pub fn debrief_path() -> Option<PathBuf> {
+    path_named("debrief-window.json")
+}
+
+fn path_named(file_name: &str) -> Option<PathBuf> {
     directories::ProjectDirs::from("", "", "HaddySimHub")
-        .map(|dirs| dirs.config_dir().join("window.json"))
+        .map(|dirs| dirs.config_dir().join(file_name))
 }
 
 /// The saved state, or `None` when there is none or it cannot be read. A
@@ -159,6 +169,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
 
         assert_eq!(loaded, Some(original));
+    }
+
+    #[test]
+    fn the_debrief_window_has_its_own_placement_file() {
+        assert!(default_path().unwrap().ends_with("window.json"));
+        assert!(debrief_path().unwrap().ends_with("debrief-window.json"));
     }
 
     #[test]

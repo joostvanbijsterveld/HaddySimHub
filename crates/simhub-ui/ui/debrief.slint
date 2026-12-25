@@ -1,0 +1,750 @@
+export struct DebriefColumn {
+    lap_number: int,
+    label: string,
+    invalid: bool,
+    selected: bool,
+}
+
+export struct DebriefCell {
+    text: string,
+    delta_text: string,
+    delta_status: int,
+    empty: bool,
+    dimmed: bool,
+    selected: bool,
+    row_index: int,
+    lap_number: int,
+}
+
+export struct DebriefRow {
+    label: string,
+    best_text: string,
+    has_best: bool,
+    cells: [DebriefCell],
+}
+
+export struct DebriefCard {
+    label: string,
+    value: string,
+    sub: string,
+    sub_status: int,
+}
+
+export struct DebriefEvent {
+    name: string,
+    summary: string,
+    positive: bool,
+}
+
+component PagingButton inherits Rectangle {
+    callback clicked;
+    in property <string> glyph;
+
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    background: #34374a;
+
+    Text {
+        text: root.glyph;
+        color: #ffffff;
+        font-size: 16px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        width: parent.width;
+        height: parent.height;
+    }
+
+    TouchArea {
+        clicked => root.clicked();
+    }
+}
+
+component KeyPill inherits Rectangle {
+    in property <string> text;
+
+    height: 34px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: #3c4059;
+    background: transparent;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.text;
+            color: #d1d8e6;
+            font-size: 14px;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+component StatItem inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <color> value_color: #ffffff;
+
+    spacing: 4px;
+    Text {
+        text: root.label;
+        color: #8e96ab;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    Text {
+        text: root.value;
+        color: root.value_color;
+        font-size: 22px;
+        font-weight: 600;
+    }
+}
+
+export component DebriefWindow inherits Window {
+    in property <string> subtitle_text: "";
+    in property <bool> has_data: false;
+    in property <string> best_ever_text: "—";
+    in property <string> selected_lap_label: "SELECTED — LAP";
+    in property <string> selected_lap_text: "—";
+    in property <string> selected_delta_text: "—";
+    in property <int> selected_delta_status: 0;
+    in property <string> valid_laps_text: "—";
+    in property <string> omitted_text: "—";
+    in property <[DebriefColumn]> columns;
+    in property <[DebriefRow]> rows;
+    in property <string> detail_title: "";
+    in property <string> detail_times: "";
+    in property <string> selected_trace: "";
+    in property <string> best_trace: "";
+    in property <string> entry_marker_path: "";
+    in property <string> apex_marker_path: "";
+    in property <string> exit_marker_path: "";
+    in property <[string]> speed_ticks;
+    in property <float> marker_entry: 0;
+    in property <float> marker_apex: 0;
+    in property <float> marker_exit: 0;
+    in property <bool> has_trace: false;
+    in property <string> selected_trace_label: "";
+    in property <[DebriefCard]> cards;
+    in property <[DebriefEvent]> events;
+
+    callback toggle_debrief;
+    callback page_prev;
+    callback page_next;
+    callback cell_selected(int, int);
+
+    title: "ACC · Lap Debrief";
+    forward-focus: key_scope;
+    preferred-width: 1680px;
+    preferred-height: 1050px;
+    min-width: 1200px;
+    min-height: 800px;
+    background: #1e1e2f;
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            height: 44px;
+            spacing: 16px;
+            Text {
+                text: "ACC · LAP DEBRIEF";
+                color: #ffffff;
+                font-size: 26px;
+                font-weight: 800;
+                vertical-alignment: center;
+            }
+            Text {
+                text: root.subtitle_text;
+                color: #8e96ab;
+                font-size: 15px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            KeyPill { text: "D — toggle debrief"; }
+            KeyPill { text: "Esc — close"; }
+        }
+
+        HorizontalLayout {
+            height: 64px;
+            spacing: 0px;
+            visible: root.has_data;
+            StatItem {
+                width: 270px;
+                label: "BEST EVER";
+                value: root.best_ever_text;
+                value_color: #45d483;
+                horizontal-stretch: 1;
+            }
+            Rectangle { width: 1px; height: 48px; background: #34374a; }
+            StatItem {
+                width: 270px;
+                label: root.selected_lap_label;
+                value: root.selected_lap_text;
+                horizontal-stretch: 1;
+            }
+            Rectangle { width: 1px; height: 48px; background: #34374a; }
+            StatItem {
+                width: 270px;
+                label: "DELTA";
+                value: root.selected_delta_text;
+                value_color: root.selected_delta_status < 0 ? #45d483 : root.selected_delta_status > 0 ? #ff5252 : #ffffff;
+                horizontal-stretch: 1;
+            }
+            Rectangle { width: 1px; height: 48px; background: #34374a; }
+            StatItem {
+                width: 270px;
+                label: "VALID LAPS";
+                value: root.valid_laps_text;
+                horizontal-stretch: 1;
+            }
+            Rectangle { width: 1px; height: 48px; background: #34374a; }
+            StatItem {
+                width: 270px;
+                label: "OMITTED (IN / OUT)";
+                value: root.omitted_text;
+                horizontal-stretch: 1;
+            }
+            Rectangle { width: 1px; height: 48px; background: #34374a; }
+            StatItem {
+                width: 270px;
+                label: "CORNER TIME UNIT";
+                value: "s";
+                horizontal-stretch: 1;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 12px;
+            vertical-stretch: 1;
+            min-height: 842px;
+            visible: root.has_data;
+
+            Rectangle {
+                horizontal-stretch: 52;
+                background: #252840;
+                border-width: 1px;
+                border-color: #3c4059;
+                border-radius: 10px;
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+
+                    HorizontalLayout {
+                        height: 34px;
+                        spacing: 8px;
+                        Text {
+                            text: "CORNER / LAP — CORNER TIME, Δ TO BEST EVER";
+                            color: #d1d8e6;
+                            font-size: 15px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        PagingButton {
+                            glyph: "◀";
+                            clicked => root.page_prev();
+                        }
+                        PagingButton {
+                            glyph: "▶";
+                            clicked => root.page_next();
+                        }
+                    }
+
+                    HorizontalLayout {
+                        height: 30px;
+                        spacing: 0px;
+                        Text {
+                            text: "CORNER";
+                            color: #8e96ab;
+                            font-size: 13px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            width: 130px;
+                        }
+                        Rectangle {
+                            width: 120px;
+                            background: #21402e;
+                            Text {
+                                text: "BEST";
+                                color: #45d483;
+                                font-size: 13px;
+                                font-weight: 700;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                                width: parent.width;
+                                height: parent.height;
+                            }
+                        }
+                        for column in root.columns: VerticalLayout {
+                            width: 113px;
+                            horizontal-stretch: 1;
+                            spacing: 0px;
+                            Text {
+                                text: column.label;
+                                color: column.selected ? #5dadd2 : #d1d8e6;
+                                font-size: 14px;
+                                font-weight: 600;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: "INV";
+                                color: #ffc14b;
+                                font-size: 11px;
+                                font-weight: 700;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                                visible: column.invalid;
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 0px;
+                        for row in root.rows: VerticalLayout {
+                            spacing: 0px;
+                            HorizontalLayout {
+                                height: 44px;
+                                spacing: 0px;
+                                Text {
+                                    text: row.label;
+                                    color: #d1d8e6;
+                                    font-size: 16px;
+                                    vertical-alignment: center;
+                                    width: 130px;
+                                }
+                                Rectangle {
+                                    width: 120px;
+                                    background: row.has_best ? #1d3325 : transparent;
+                                    HorizontalLayout {
+                                        padding-right: 10px;
+                                        spacing: 6px;
+                                        alignment: end;
+                                        Text {
+                                            text: row.has_best ? row.best_text : "—";
+                                            color: row.has_best ? #d1d8e6 : #5a6278;
+                                            font-size: 16px;
+                                            vertical-alignment: center;
+                                        }
+                                        Text {
+                                            text: "baseline";
+                                            color: #8e96ab;
+                                            font-size: 11px;
+                                            vertical-alignment: center;
+                                            visible: row.has_best;
+                                        }
+                                    }
+                                }
+                                for cell in row.cells: Rectangle {
+                                    width: 113px;
+                                    horizontal-stretch: 1;
+                                    background: transparent;
+                                    border-width: cell.selected ? 2px : 0px;
+                                    border-color: #5dadd2;
+                                    HorizontalLayout {
+                                        padding-right: 10px;
+                                        spacing: 6px;
+                                        alignment: end;
+                                        Text {
+                                            text: cell.text;
+                                            color: cell.empty ? #5a6278 : cell.dimmed ? #8e96ab : #d1d8e6;
+                                            font-size: 16px;
+                                            vertical-alignment: center;
+                                        }
+                                        Text {
+                                            text: cell.delta_text;
+                                            color: cell.delta_status < 0 ? #45d483 : cell.delta_status > 0 ? #ff5252 : #d1d8e6;
+                                            font-size: 13px;
+                                            vertical-alignment: center;
+                                            visible: cell.delta_text != "";
+                                        }
+                                    }
+                                    TouchArea {
+                                        clicked => root.cell_selected(cell.row_index, cell.lap_number);
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                height: 1px;
+                                background: #34374a;
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                horizontal-stretch: 48;
+                background: #252840;
+                border-width: 1px;
+                border-color: #3c4059;
+                border-radius: 10px;
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    alignment: start;
+
+                    HorizontalLayout {
+                        height: 26px;
+                        spacing: 12px;
+                        Text {
+                            text: root.detail_title;
+                            color: #d1d8e6;
+                            font-size: 16px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: root.detail_times;
+                            color: #d1d8e6;
+                            font-size: 15px;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Rectangle {
+                        height: 300px;
+                        background: #1b2338;
+                        border-width: 1px;
+                        border-color: #3c4059;
+                        border-radius: 6px;
+
+                        for tick[idx] in root.speed_ticks: Text {
+                            text: tick;
+                            x: 8px;
+                            y: parent.height * (0.1 + idx * 0.2667) - 9px;
+                            color: #8e96ab;
+                            font-size: 12px;
+                            visible: tick != "";
+                        }
+
+                        Rectangle {
+                            y: parent.height * 0.3667;
+                            width: parent.width;
+                            height: 1px;
+                            background: #2c3550;
+                        }
+                        Rectangle {
+                            y: parent.height * 0.6333;
+                            width: parent.width;
+                            height: 1px;
+                            background: #2c3550;
+                        }
+
+                        Path {
+                            width: parent.width;
+                            height: parent.height;
+                            viewbox-width: 1000;
+                            viewbox-height: 300;
+                            commands: root.best_trace;
+                            stroke: #aeb5c6;
+                            stroke-width: 3px;
+                            visible: root.best_trace != "";
+                        }
+                        Path {
+                            width: parent.width;
+                            height: parent.height;
+                            viewbox-width: 1000;
+                            viewbox-height: 300;
+                            commands: root.entry_marker_path;
+                            stroke: #ffc14b;
+                            stroke-width: 2px;
+                            visible: root.entry_marker_path != "";
+                        }
+                        Path {
+                            width: parent.width;
+                            height: parent.height;
+                            viewbox-width: 1000;
+                            viewbox-height: 300;
+                            commands: root.apex_marker_path;
+                            stroke: #ffc14b;
+                            stroke-width: 2px;
+                            visible: root.apex_marker_path != "";
+                        }
+                        Path {
+                            width: parent.width;
+                            height: parent.height;
+                            viewbox-width: 1000;
+                            viewbox-height: 300;
+                            commands: root.exit_marker_path;
+                            stroke: #ffc14b;
+                            stroke-width: 2px;
+                            visible: root.exit_marker_path != "";
+                        }
+                        Path {
+                            width: parent.width;
+                            height: parent.height;
+                            viewbox-width: 1000;
+                            viewbox-height: 300;
+                            commands: root.selected_trace;
+                            stroke: #5dadd2;
+                            stroke-width: 3px;
+                            visible: root.selected_trace != "";
+                        }
+
+                        Text {
+                            text: "BEST EVER";
+                            x: parent.width * 0.84;
+                            y: parent.height * 0.38;
+                            color: #aeb5c6;
+                            font-size: 12px;
+                            visible: root.best_trace != "";
+                        }
+                        Text {
+                            text: root.selected_trace_label;
+                            x: parent.width * 0.84;
+                            y: parent.height * 0.44;
+                            color: #5dadd2;
+                            font-size: 12px;
+                            visible: root.selected_trace != "";
+                        }
+
+                        Text {
+                            text: "TURN-IN";
+                            x: parent.width * (0.06 + root.marker_entry * 0.88) - 28px;
+                            y: parent.height - 22px;
+                            width: 56px;
+                            horizontal-alignment: center;
+                            color: #ffc14b;
+                            font-size: 12px;
+                            font-weight: 700;
+                            visible: root.has_trace;
+                        }
+                        Text {
+                            text: "APEX";
+                            x: parent.width * (0.06 + root.marker_apex * 0.88) - 28px;
+                            y: parent.height - 22px;
+                            width: 56px;
+                            horizontal-alignment: center;
+                            color: #ffc14b;
+                            font-size: 12px;
+                            font-weight: 700;
+                            visible: root.has_trace;
+                        }
+                        Text {
+                            text: "EXIT";
+                            x: parent.width * (0.06 + root.marker_exit * 0.88) - 28px;
+                            y: parent.height - 22px;
+                            width: 56px;
+                            horizontal-alignment: center;
+                            color: #ffc14b;
+                            font-size: 12px;
+                            font-weight: 700;
+                            visible: root.has_trace;
+                        }
+
+                        Text {
+                            text: "No corner trace for this lap.";
+                            x: 0px;
+                            y: parent.height * 0.45;
+                            width: parent.width;
+                            horizontal-alignment: center;
+                            color: #8e96ab;
+                            font-size: 16px;
+                            visible: !root.has_trace;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        height: 92px;
+                        spacing: 10px;
+                        for card in root.cards: Rectangle {
+                            horizontal-stretch: 1;
+                            background: #1b2338;
+                            border-width: 1px;
+                            border-color: #3c4059;
+                            border-radius: 6px;
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 4px;
+                                Text {
+                                    text: card.label;
+                                    color: #8e96ab;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: card.value;
+                                    color: #ffffff;
+                                    font-size: 22px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: card.sub;
+                                    color: card.sub_status < 0 ? #ff5252 : card.sub_status > 0 ? #45d483 : #8e96ab;
+                                    font-size: 13px;
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "COACH EVENTS — THIS CORNER";
+                        color: #8e96ab;
+                        font-size: 13px;
+                        font-weight: 600;
+                    }
+
+                    VerticalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        vertical-stretch: 0;
+                        max-height: 200px;
+                        for event in root.events: Rectangle {
+                            height: 36px;
+                            background: #1b2338;
+                            border-radius: 4px;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Rectangle {
+                                    width: 4px;
+                                    height: parent.height;
+                                    background: event.positive ? #45d483 : #ff5252;
+                                }
+                                Text {
+                                    text: event.name;
+                                    color: #d1d8e6;
+                                    font-size: 15px;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: event.summary;
+                                    color: #8e96ab;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+                        }
+                        Text {
+                            text: "No coach events for this corner.";
+                            color: #8e96ab;
+                            font-size: 14px;
+                            visible: root.events.length == 0;
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            height: 28px;
+            spacing: 8px;
+            visible: root.has_data;
+            Rectangle {
+                y: parent.height * 0.5 - 1px;
+                width: 24px;
+                height: 3px;
+                background: #5dadd2;
+            }
+            Text { text: "selected lap"; color: #8e96ab; font-size: 13px; vertical-alignment: center; }
+            Rectangle {
+                y: parent.height * 0.5 - 1px;
+                width: 8px;
+                height: 3px;
+                background: #aeb5c6;
+            }
+            Rectangle {
+                y: parent.height * 0.5 - 1px;
+                width: 6px;
+                height: 3px;
+                background: #aeb5c6;
+            }
+            Rectangle {
+                y: parent.height * 0.5 - 1px;
+                width: 8px;
+                height: 3px;
+                background: #aeb5c6;
+            }
+            Text { text: "best ever"; color: #8e96ab; font-size: 13px; vertical-alignment: center; }
+            Rectangle {
+                y: parent.height * 0.5 - 1px;
+                width: 24px;
+                height: 3px;
+                background: #45d483;
+            }
+            Text { text: "faster"; color: #8e96ab; font-size: 13px; vertical-alignment: center; }
+            Rectangle {
+                y: parent.height * 0.5 - 1px;
+                width: 24px;
+                height: 3px;
+                background: #ff5252;
+            }
+            Text {
+                text: "slower";
+                color: #8e96ab;
+                font-size: 13px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: "D open · ◀ ▶ page laps · click cell for corner detail";
+                color: #8e96ab;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+        }
+
+    }
+
+    Rectangle {
+        visible: !root.has_data;
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        background: transparent;
+
+        VerticalLayout {
+            width: parent.width;
+            height: parent.height;
+            alignment: center;
+            spacing: 14px;
+            Text {
+                text: "No laps yet";
+                color: #ffffff;
+                font-size: 32px;
+                font-weight: 700;
+                horizontal-alignment: center;
+            }
+            HorizontalLayout {
+                alignment: center;
+                Text {
+                    text: "Start ACC and complete a lap, or run with --demo race. Press D to close this window.";
+                    color: #8e96ab;
+                    font-size: 17px;
+                    horizontal-alignment: center;
+                    width: 640px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    key_scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == "d" || event.text == "D") {
+                root.toggle_debrief();
+                accept
+            } else if (event.text == Key.Escape) {
+                root.toggle_debrief();
+                accept
+            } else if (event.text == Key.LeftArrow) {
+                root.page_prev();
+                accept
+            } else if (event.text == Key.RightArrow) {
+                root.page_next();
+                accept
+            } else {
+                reject
+            }
+        }
+    }
+}

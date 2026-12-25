@@ -12,7 +12,9 @@ directories = "6"
 log.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+simhub-coach = { path = "../simhub-coach" }
 simhub-core.workspace = true
+simhub-laplog = { path = "../simhub-laplog" }
 slint.workspace = true
 
 # Only to check a saved window position still lies on a connected monitor.

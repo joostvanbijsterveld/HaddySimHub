@@ -17,7 +17,7 @@ Cargo.toml                    workspace manifest; rust-toolchain.toml pins Rust
 ├── crates/simhub-model/       the display contract (DisplayUpdate) and telemetry structs
 ├── crates/simhub-convert/     telemetry → DisplayUpdate, one module per game
 ├── crates/simhub-core/        display selection, and DisplayUpdate → dashboard snapshot
-├── crates/simhub-ui/          the Slint window (ui/dashboard.slint) and its bindings
+├── crates/simhub-ui/          the Slint windows (ui/dashboard.slint, ui/debrief.slint) and their bindings
 └── crates/simhub-update/      single-instance guard and self-update from GitHub releases
 docs/                         architecture documentation and ADRs
 .github/workflows/            CI and release automation
@@ -94,7 +94,10 @@ formatted values, warning flags, and the numbers the custom instruments draw
 from. It follows the web dashboards this application replaced, including the
 Dutch truck labels. `simhub-ui` owns the Slint window; `DashboardHandle` accepts
 snapshots from any thread but keeps only the newest and queues at most one
-repaint, so telemetry faster than the screen never builds a backlog.
+repaint, so telemetry faster than the screen never builds a backlog. A second,
+manually opened window (`D` key) shows the ACC lap debrief from
+`simhub-laplog`'s comparison model; it remembers its own placement in
+`debrief-window.json` beside the dashboard's `window.json`.
 
 The dashboard is laid out for a single 1680×1050 display: typography and panel
 sizes are fixed for that resolution, while the rows stretch to fill the exact

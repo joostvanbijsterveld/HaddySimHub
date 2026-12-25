@@ -16,6 +16,7 @@ flexi_logger = "0.31"
 log.workspace = true
 simhub-core.workspace = true
 simhub-games.workspace = true
+simhub-laplog = { path = "../simhub-laplog" }
 simhub-model.workspace = true
 simhub-ui.workspace = true
 simhub-update.workspace = true

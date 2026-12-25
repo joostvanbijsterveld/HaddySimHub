@@ -6,7 +6,9 @@
 //! world XZ plane; each cell shows the corner time and its signed delta
 //! to the best-ever lap's corner time (positive = slower).
 
-use simhub_coach::coach::types::{CornerTrace, TelemetrySample};
+use simhub_coach::coach::types::{
+    CoachingEvent, CornerTrace, DeliveryMode, RuleId, TelemetrySample,
+};
 
 /// Maximum apex distance in the XZ plane for two corners to be the same
 /// corner, in metres.
@@ -29,6 +31,10 @@ pub struct SessionLap {
     pub is_valid: bool,
     pub is_in_out_lap: bool,
     pub corners: Vec<CornerTrace>,
+    /// Coach events recorded during this lap (`CoachEngine::take_debrief`
+    /// at the lap boundary); the debrief window lists the ones matching
+    /// the selected corner.
+    pub events: Vec<CoachingEvent>,
 }
 
 /// One session lap as a column of the comparison.
@@ -333,18 +339,24 @@ pub struct DemoLapHistory {
     pub best_lap: SessionLap,
 }
 
-fn demo_sample(timestamp_ms: u64, apex: [f32; 3]) -> TelemetrySample {
+fn demo_sample(
+    timestamp_ms: u64,
+    apex: [f32; 3],
+    normalized_pos: f32,
+    speed_kmh: f32,
+    steer_angle: f32,
+) -> TelemetrySample {
     TelemetrySample {
         timestamp_ms,
         track_id: "monza".to_string(),
         completed_laps: 0,
         sector_index: 0,
-        normalized_pos: 0.0,
+        normalized_pos,
         world_pos: apex,
-        speed_kmh: 100.0,
+        speed_kmh,
         gas: 0.5,
         brake: 0.0,
-        steer_angle: 0.2,
+        steer_angle,
         wheel_slip: [0.0; 4],
         pitch: 0.0,
         is_in_pit: false,
@@ -353,35 +365,79 @@ fn demo_sample(timestamp_ms: u64, apex: [f32; 3]) -> TelemetrySample {
     }
 }
 
-/// A synthetic corner whose two samples encode its corner time.
+/// A synthetic corner with a speed curve: nine samples from entry speed
+/// down to `min_speed_kmh` at the middle (apex) sample and back up to the
+/// exit speed, with timestamps spanning exactly `corner_time_ms` so the
+/// corner time (last minus first) is unchanged.
 fn demo_corner(
     corner_index: usize,
     apex: [f32; 3],
     start_ms: u64,
     corner_time_ms: u64,
+    min_speed_kmh: f32,
 ) -> CornerTrace {
+    let entry_norm_pos = 0.08 + corner_index as f32 * 0.22;
+    let apex_norm_pos = entry_norm_pos + 0.06;
+    let exit_norm_pos = entry_norm_pos + 0.12;
+    let entry_speed = min_speed_kmh + 75.0;
+    let exit_speed = min_speed_kmh + 40.0;
+    let samples = (0..9)
+        .map(|step| {
+            let fraction = step as f32 / 8.0;
+            let speed = if fraction <= 0.5 {
+                entry_speed + (min_speed_kmh - entry_speed) * (fraction / 0.5)
+            } else {
+                min_speed_kmh + (exit_speed - min_speed_kmh) * ((fraction - 0.5) / 0.5)
+            };
+            let steer = if step == 0 {
+                0.0
+            } else if fraction <= 0.5 {
+                0.4
+            } else {
+                0.25
+            };
+            demo_sample(
+                start_ms + (fraction * corner_time_ms as f32) as u64,
+                apex,
+                entry_norm_pos + (exit_norm_pos - entry_norm_pos) * fraction,
+                speed,
+                steer,
+            )
+        })
+        .collect();
     CornerTrace {
         corner_index,
-        entry_norm_pos: 0.0,
-        apex_norm_pos: 0.0,
-        exit_norm_pos: 0.0,
+        entry_norm_pos,
+        apex_norm_pos,
+        exit_norm_pos,
         entry_world_pos: apex,
         apex_world_pos: apex,
         exit_world_pos: apex,
-        min_speed_kmh: 90.0,
-        exit_speed_kmh: 120.0,
+        min_speed_kmh,
+        exit_speed_kmh: exit_speed,
         straight_after_duration_ms: 0,
         max_steer_abs: 0.4,
-        samples: vec![
-            demo_sample(start_ms, apex),
-            demo_sample(start_ms + corner_time_ms, apex),
-        ],
+        samples,
     }
 }
 
 /// Three track corners with fixed apexes, jittered per lap below.
 const DEMO_APEXES: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [100.0, 0.0, 0.0], [200.0, 0.0, 0.0]];
 const DEMO_BEST_TIMES_MS: [u64; 3] = [9_820, 6_140, 7_400];
+const DEMO_MIN_SPEEDS_KMH: [f32; 3] = [95.0, 125.0, 110.0];
+
+fn demo_event(rule_id: RuleId, priority: u8, message: &str, metric_summary: &str) -> CoachingEvent {
+    CoachingEvent {
+        rule_id,
+        corner_index: 0,
+        delivery: DeliveryMode::LapDebrief,
+        cue: rule_id.cue(),
+        priority,
+        spoken_text: message.to_string(),
+        message: message.to_string(),
+        metric_summary: metric_summary.to_string(),
+    }
+}
 
 /// Synthetic session laps plus a separate best-ever lap, for `--demo`.
 pub fn demo_lap_history() -> DemoLapHistory {
@@ -400,11 +456,13 @@ pub fn demo_lap_history() -> DemoLapHistory {
             .map(|(index, apex)| {
                 let jittered = [apex[0] + jitter_m, apex[1], apex[2] - jitter_m];
                 let time = (DEMO_BEST_TIMES_MS[index] as i64 + deltas_ms[index]).max(0) as u64;
-                demo_corner(index, jittered, 60_000, time)
+                let min_speed =
+                    (DEMO_MIN_SPEEDS_KMH[index] - deltas_ms[index] as f32 * 0.02).max(40.0);
+                demo_corner(index, jittered, 60_000, time, min_speed)
             })
             .collect();
         if extra_unmatched_corner {
-            corners.push(demo_corner(3, [500.0, 0.0, 0.0], 60_000, 9_000));
+            corners.push(demo_corner(3, [500.0, 0.0, 0.0], 60_000, 9_000, 105.0));
         }
         SessionLap {
             track_id: "monza".to_string(),
@@ -413,6 +471,7 @@ pub fn demo_lap_history() -> DemoLapHistory {
             is_valid,
             is_in_out_lap,
             corners,
+            events: Vec::new(),
         }
     }
 
@@ -425,8 +484,17 @@ pub fn demo_lap_history() -> DemoLapHistory {
         corners: DEMO_APEXES
             .iter()
             .enumerate()
-            .map(|(index, apex)| demo_corner(index, *apex, 60_000, DEMO_BEST_TIMES_MS[index]))
+            .map(|(index, apex)| {
+                demo_corner(
+                    index,
+                    *apex,
+                    60_000,
+                    DEMO_BEST_TIMES_MS[index],
+                    DEMO_MIN_SPEEDS_KMH[index],
+                )
+            })
             .collect(),
+        events: Vec::new(),
     };
 
     let mut session_laps = vec![
@@ -438,6 +506,28 @@ pub fn demo_lap_history() -> DemoLapHistory {
     ];
     // Lap 5 has no detected third corner, so its cell in that row is empty.
     session_laps[1].corners.pop();
+    // Lap 7 (the last valid lap, the debrief's default selection) carries
+    // the coach events the detail panel lists for its first corner.
+    session_laps[3].events = vec![
+        demo_event(
+            RuleId::OverBrakeOnEntry,
+            80,
+            "Brake released before apex",
+            "brake released before apex, +0.9 m",
+        ),
+        demo_event(
+            RuleId::LateApexEffective,
+            60,
+            "Late apex gained exit speed",
+            "exit +3 km/h",
+        ),
+        demo_event(
+            RuleId::PostApexThrottleLift,
+            70,
+            "Throttle lifted after apex",
+            "throttle < 40% after apex",
+        ),
+    ];
 
     DemoLapHistory {
         session_laps,
@@ -448,8 +538,8 @@ pub fn demo_lap_history() -> DemoLapHistory {
 #[cfg(test)]
 mod tests {
     use super::{
-        APEX_MATCH_TOLERANCE_M, CornerCell, SessionLap, build_comparison, corner_time_ms,
-        demo_lap_history,
+        APEX_MATCH_TOLERANCE_M, CornerCell, DEMO_BEST_TIMES_MS, SessionLap, build_comparison,
+        corner_time_ms, demo_lap_history,
     };
     use simhub_coach::coach::types::{CornerTrace, TelemetrySample};
 
@@ -511,6 +601,7 @@ mod tests {
             is_valid,
             is_in_out_lap,
             corners,
+            events: Vec::new(),
         }
     }
 
@@ -1142,5 +1233,58 @@ mod tests {
             9_000
         );
         assert_eq!(comparison.rows[3].cells[3].as_ref().unwrap().delta_ms, None);
+    }
+
+    #[test]
+    fn demo_corners_have_a_speed_curve_with_the_minimum_at_the_apex_sample() {
+        let history = demo_lap_history();
+        let mut laps = history.session_laps.clone();
+        laps.push(history.best_lap.clone());
+        for lap in &laps {
+            for corner in &lap.corners {
+                assert!(
+                    corner.samples.len() >= 5,
+                    "lap {} corner {}",
+                    lap.lap_number,
+                    corner.corner_index
+                );
+                let apex = corner
+                    .samples
+                    .iter()
+                    .enumerate()
+                    .min_by(|a, b| a.1.speed_kmh.total_cmp(&b.1.speed_kmh))
+                    .unwrap();
+                assert!(apex.0 > 0 && apex.0 < corner.samples.len() - 1);
+                assert_eq!(corner.min_speed_kmh, apex.1.speed_kmh);
+                assert_eq!(
+                    corner.exit_speed_kmh,
+                    corner.samples.last().unwrap().speed_kmh
+                );
+                assert!(corner.entry_norm_pos < corner.apex_norm_pos);
+                assert!(corner.apex_norm_pos < corner.exit_norm_pos);
+            }
+        }
+        // The best lap's curves span exactly the best corner times.
+        for (index, corner) in history.best_lap.corners.iter().enumerate() {
+            assert_eq!(corner_time_ms(corner), DEMO_BEST_TIMES_MS[index]);
+        }
+    }
+
+    #[test]
+    fn demo_lap_7_carries_coach_events_for_its_first_corner() {
+        use simhub_coach::coach::types::RuleId;
+
+        let history = demo_lap_history();
+        let lap7 = history
+            .session_laps
+            .iter()
+            .find(|lap| lap.lap_number == 7)
+            .unwrap();
+
+        assert_eq!(lap7.events.len(), 3);
+        assert!(lap7.events.iter().all(|event| event.corner_index == 0));
+        assert_eq!(lap7.events[0].rule_id, RuleId::OverBrakeOnEntry);
+        assert_eq!(lap7.events[1].rule_id, RuleId::LateApexEffective);
+        assert_eq!(lap7.events[2].rule_id, RuleId::PostApexThrottleLift);
     }
 }
