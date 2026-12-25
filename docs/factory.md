@@ -99,9 +99,13 @@ they do not block the merge. The agent does not wait for CI inside the session.
 
 ## The daily run
 
-Unattended, from the Linux host: `scripts/daily-factory.sh` runs from cron
-and drains the queue - it carries issues through `ship` one at a time (each
-agent invocation still ships exactly one issue)
+After the helper is merged and deployed, the Linux host's local
+`~/.local/bin/haddysimhub-factory-daily` shim starts the tracked
+`scripts/factory-cron-wrapper.sh`, which runs `scripts/daily-factory.sh`.
+The shim and its checkout are host-local; merging repository changes does
+not update them automatically.
+The daily script drains the queue - it carries issues through `ship` one at
+a time (each agent invocation still ships exactly one issue)
 until no eligible issue remains, a token/usage limit stops it, or a failure
 looks systemic. There is no per-day count: the token budget is the limit,
 not the calendar. `FACTORY_MAX_ISSUES` caps a run when needed (default: no
@@ -120,7 +124,19 @@ there abort the run. Untracked files anywhere only warn.
 Scheduled runs that process no issue (including a lock-contention skip) stay
 silent to cron; routine details remain in `log/factory-daily.log`. A run that
 processes work emits one final summary, and fatal errors remain on stderr.
-Manual `--dry-run` output remains visible.
+Manual `--dry-run` output remains visible. The daily script writes fatal errors
+to stderr; the wrapper captures both streams and replays its captured output to
+cron stdout.
+
+The wrapper sends no startup push and no push for an empty queue, an issue
+override with nothing to do, or a lock-contention skip. It keeps the existing
+final push for merged work, handovers and failures. Dry runs remain visible
+but do not send pushes. The private ntfy topic stays in the host-local shim,
+not in the repository. The wrapper makes these notification decisions
+independently of script stdout, so silencing the daily script alone does not
+silence the pushes. It gives each run a temporary log file for its own
+daily log lines, while the daily script keeps the shared operational log. This
+prevents concurrent lock skips from being mistaken for another run's outcome.
 
 An issue blocked by the one just merged joins the same run: the script
 promotes dependents synchronously on every confirmed close — every blocker
@@ -169,11 +185,11 @@ in, which makes it the tool for diagnosing a checkout the run refuses;
 `--issue <n>` runs a specific open issue once, without looping.
 Logs land in `log/factory-daily.log` and `log/factory-run-<timestamp>.log`
 on the host. The installed entry (the shell opens the redirect before the
-script runs, so `log/` must exist on the host) is — the schedule fields
-are host-local crontab config and are not tracked here:
+shim runs, so `log/` must exist on the host) is — the schedule fields are
+host-local crontab config and are not tracked here:
 
 ```
-TZ=Europe/Amsterdam HOME=/home/joost PATH=/home/joost/.opencode/bin:/home/joost/.local/bin:/usr/local/bin:/usr/bin:/bin /home/joost/HaddySimHub/scripts/daily-factory.sh 2>>/home/joost/HaddySimHub/log/factory-cron.err # haddysimhub-factory
+TZ=Europe/Amsterdam HOME=/home/joost PATH=/home/joost/.opencode/bin:/home/joost/.local/bin:/usr/local/bin:/usr/bin:/bin /home/joost/.local/bin/haddysimhub-factory-daily 2>>/home/joost/HaddySimHub/log/factory-cron.err # haddysimhub-factory
 ```
 
 ## Always stops for you

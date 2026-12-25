@@ -117,6 +117,12 @@ compile the app, so install them on demand.
   never from the interactive checkout, whose branch or uncommitted work must
   not block the run. See
   [`docs/factory.md`](./docs/factory.md#the-daily-run).
+- **Host wrapper notifications**: the cron shim under `~/.local/bin/` can
+  send ntfy pushes from log markers independently of the tracked script's
+  stdout. When pushes continue after script output is silenced, inspect the
+  installed shim and the checkout it invokes; merging repository changes
+  does not update either automatically. Keep the private ntfy topic in the
+  host-local shim, never in Git.
 - **Host schedules are not documentation**: cron times live in the host
   crontab only; docs and comments say a job runs from cron, never the
   specific times, so a schedule change needs no docs change.

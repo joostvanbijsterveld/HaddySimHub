@@ -42,7 +42,15 @@ case "$*" in
     "repo view --json nameWithOwner -q .nameWithOwner")
         printf 'joostvanbijsterveld/HaddySimHub\n' ;;
     "issue list "*)
-        if { [ "$FACTORY_SCENARIO" = "processed" ] || [ "$FACTORY_SCENARIO" = "agent-failure" ]; } &&
+        if [ "$FACTORY_SCENARIO" = "all-ineligible" ] && [ ! -e "$GH_STATE" ]; then
+            touch "$GH_STATE"
+            printf '[{"number":9,"title":"Unclassified issue","url":"https://example.test/9","createdAt":"2026-01-01T00:00:00Z","labels":[{"name":"ready"}]}]\n'
+        elif { [ "$FACTORY_SCENARIO" = "processed" ] ||
+            [ "$FACTORY_SCENARIO" = "agent-failure" ] ||
+            [ "$FACTORY_SCENARIO" = "agent-merged-failure" ] ||
+            [ "$FACTORY_SCENARIO" = "agent-pr-open-failure" ] ||
+            [ "$FACTORY_SCENARIO" = "agent-stopped-failure" ] ||
+            [ "$FACTORY_SCENARIO" = "agent-token-limit-failure" ]; } &&
             [ ! -e "$GH_STATE" ]; then
             touch "$GH_STATE"
             printf '[{"number":1,"title":"Test issue","url":"https://example.test/1","createdAt":"2026-01-01T00:00:00Z","labels":[{"name":"ready"},{"name":"risk:low"}]}]\n'
@@ -50,9 +58,19 @@ case "$*" in
             printf '[]\n'
         fi ;;
     "pr list "*)
-        printf '[]\n' ;;
+        if [ "$FACTORY_SCENARIO" = "issue-pr-noop" ]; then
+            printf '[{"number":22,"title":"Fixes #1","url":"https://example.test/22","body":"Fixes #1"}]\n'
+        else
+            printf '[]\n'
+        fi ;;
     "issue view "*)
-        if [ "$FACTORY_SCENARIO" = "agent-failure" ]; then
+        if [ "$FACTORY_SCENARIO" = "issue-pr-noop" ]; then
+            printf '{"number":1,"title":"Test issue","url":"https://example.test/1","state":"OPEN"}\n'
+        elif [ "$FACTORY_SCENARIO" = "agent-failure" ] ||
+            [ "$FACTORY_SCENARIO" = "agent-merged-failure" ] ||
+            [ "$FACTORY_SCENARIO" = "agent-pr-open-failure" ] ||
+            [ "$FACTORY_SCENARIO" = "agent-stopped-failure" ] ||
+            [ "$FACTORY_SCENARIO" = "agent-token-limit-failure" ]; then
             printf 'OPEN\n'
         else
             printf 'CLOSED\n'
@@ -65,11 +83,25 @@ esac
 SH
 cat >"$HOME/.local/bin/opencode" <<'SH'
 #!/usr/bin/env bash
-if [ "$FACTORY_SCENARIO" = "agent-failure" ]; then
-    printf 'FACTORY-OUTCOME: failed — test failure\n'
-    exit 1
-fi
-printf 'FACTORY-OUTCOME: merged — test run\n'
+case "$FACTORY_SCENARIO" in
+    agent-failure)
+        printf 'FACTORY-OUTCOME: failed — test failure\n'
+        exit 1 ;;
+    agent-merged-failure)
+        printf 'FACTORY-OUTCOME: merged — test failure\n'
+        exit 1 ;;
+    agent-pr-open-failure)
+        printf 'FACTORY-OUTCOME: pr-open — test failure\n'
+        exit 1 ;;
+    agent-stopped-failure)
+        printf 'FACTORY-OUTCOME: stopped — test failure\n'
+        exit 1 ;;
+    agent-token-limit-failure)
+        printf 'Usage limit reached\nFACTORY-OUTCOME: stopped — test failure\n'
+        exit 1 ;;
+    *)
+        printf 'FACTORY-OUTCOME: merged — test run\n' ;;
+esac
 SH
     chmod +x "$HOME/.local/bin/git" "$HOME/.local/bin/gh" "$HOME/.local/bin/opencode"
     export HOME FACTORY_REPO FACTORY_WORKTREE FACTORY_SCENARIO GH_STATE
@@ -92,6 +124,35 @@ if grep -q "No eligible ready issue left" "$FACTORY_REPO/log/factory-daily.log" 
     pass "empty scheduled run keeps details in the daily log"
 else
     fail "empty scheduled run keeps details in the daily log"
+fi
+
+setup_case "all-ineligible" "all-ineligible"
+run_script
+RC=$?
+if [ "$RC" -eq 0 ] && [ ! -s "$OUT" ] && [ ! -s "$ERR" ]; then
+    pass "queue with only ineligible issues stays silent"
+else
+    fail "queue with only ineligible issues stays silent (rc=$RC, stdout=$(cat "$OUT"), stderr=$(cat "$ERR"))"
+fi
+if grep -q "skip #9 (ready)" "$FACTORY_REPO/log/factory-daily.log" &&
+    grep -q "No eligible ready issue left" "$FACTORY_REPO/log/factory-daily.log"; then
+    pass "ineligible issue details remain in the daily log"
+else
+    fail "ineligible issue details remain in the daily log"
+fi
+
+setup_case "issue-pr-noop" "issue-pr-noop"
+run_script --issue 1
+RC=$?
+if [ "$RC" -eq 0 ] && [ ! -s "$OUT" ] && [ ! -s "$ERR" ]; then
+    pass "issue override with an existing PR stays silent"
+else
+    fail "issue override with an existing PR stays silent (rc=$RC, stdout=$(cat "$OUT"), stderr=$(cat "$ERR"))"
+fi
+if grep -q "issue #1 already has open PR #22" "$FACTORY_REPO/log/factory-daily.log"; then
+    pass "issue override PR detail remains in the daily log"
+else
+    fail "issue override PR detail remains in the daily log"
 fi
 
 setup_case "locked" "empty"
@@ -159,6 +220,40 @@ if grep -q "Agent failed on #1" "$FACTORY_REPO/log/factory-daily.log"; then
     pass "fatal agent failure remains in the daily log"
 else
     fail "fatal agent failure remains in the daily log"
+fi
+
+for scenario in agent-merged-failure agent-pr-open-failure agent-stopped-failure agent-token-limit-failure; do
+    setup_case "$scenario" "$scenario"
+    run_script
+    RC=$?
+    if [ "$RC" -eq 1 ] &&
+        grep -q "ERROR: Daily factory run stopped after issue #1" "$ERR" &&
+        grep -q "Daily factory run finished: processed=1 merged=0 handed_over=1 (agent failure or timeout)." "$OUT"; then
+        pass "nonzero $scenario outcome remains a fatal agent failure"
+    else
+        fail "nonzero $scenario outcome remains a fatal agent failure (rc=$RC, stderr=$(cat "$ERR"))"
+    fi
+    if grep -q "Agent failed on #1 with exit 1 despite outcome: FACTORY-OUTCOME:" "$FACTORY_REPO/log/factory-daily.log"; then
+        pass "nonzero $scenario outcome is logged as an agent failure"
+    else
+        fail "nonzero $scenario outcome is logged as an agent failure"
+    fi
+done
+
+setup_case "per-run-log" "empty"
+FACTORY_RUN_LOG_FILE="$CASE_DIR/per-run.log"
+export FACTORY_RUN_LOG_FILE
+printf '[prior run] should stay out of this invocation\n' >>"$FACTORY_REPO/log/factory-daily.log"
+run_script
+RC=$?
+if [ "$RC" -eq 0 ] &&
+    grep -q "No eligible ready issue left" "$FACTORY_RUN_LOG_FILE" &&
+    grep -q "processed=0" "$FACTORY_RUN_LOG_FILE" &&
+    grep -q "No eligible ready issue left" "$FACTORY_REPO/log/factory-daily.log" &&
+    ! grep -q "prior run" "$FACTORY_RUN_LOG_FILE"; then
+    pass "optional per-run log receives this run without prior shared-log lines"
+else
+    fail "optional per-run log receives this run without prior shared-log lines (rc=$RC)"
 fi
 
 if [ "$FAILURES" -gt 0 ]; then
