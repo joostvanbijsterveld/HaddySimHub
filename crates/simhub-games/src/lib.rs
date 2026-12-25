@@ -8,6 +8,7 @@
 
 mod feeds;
 
+pub use simhub_coach::coach::types::CoachMode;
 use simhub_core::lifecycle::{Display, RunningProcesses};
 use simhub_model::DisplayUpdate;
 use std::sync::Arc;
@@ -90,12 +91,17 @@ pub struct Feed {
     game: &'static Game,
     stop: Arc<AtomicBool>,
     sink: Sink,
+    coach_mode: CoachMode,
     received_first: AtomicBool,
 }
 
 impl Feed {
     pub fn game(&self) -> &'static Game {
         self.game
+    }
+
+    pub fn coach_mode(&self) -> CoachMode {
+        self.coach_mode
     }
 
     pub fn stopped(&self) -> bool {
@@ -126,14 +132,16 @@ impl Feed {
 pub struct GameDisplay {
     game: &'static Game,
     sink: Sink,
+    coach_mode: CoachMode,
     worker: Option<(Arc<AtomicBool>, JoinHandle<()>)>,
 }
 
 impl GameDisplay {
-    pub fn new(game: &'static Game, sink: Sink) -> Self {
+    pub fn new(game: &'static Game, sink: Sink, coach_mode: CoachMode) -> Self {
         Self {
             game,
             sink,
+            coach_mode,
             worker: None,
         }
     }
@@ -142,11 +150,25 @@ impl GameDisplay {
         self.game
     }
 
-    pub fn all(sink: Sink) -> Vec<Self> {
+    pub fn coach_mode(&self) -> CoachMode {
+        self.coach_mode
+    }
+
+    pub fn all(sink: Sink, coach_mode: CoachMode) -> Vec<Self> {
         GAMES
             .iter()
-            .map(|game| Self::new(game, Arc::clone(&sink)))
+            .map(|game| Self::new(game, Arc::clone(&sink), coach_mode))
             .collect()
+    }
+
+    fn feed(&self, stop: Arc<AtomicBool>) -> Feed {
+        Feed {
+            game: self.game,
+            stop,
+            sink: Arc::clone(&self.sink),
+            coach_mode: self.coach_mode,
+            received_first: AtomicBool::new(false),
+        }
     }
 }
 
@@ -165,12 +187,7 @@ impl Display for GameDisplay {
         }
 
         let stop = Arc::new(AtomicBool::new(false));
-        let feed = Feed {
-            game: self.game,
-            stop: Arc::clone(&stop),
-            sink: Arc::clone(&self.sink),
-            received_first: AtomicBool::new(false),
-        };
+        let feed = self.feed(Arc::clone(&stop));
         let run = self.game.feed;
         let handle = std::thread::Builder::new()
             .name(format!("feed-{}", self.game.slug))
@@ -219,7 +236,7 @@ mod tests {
     fn the_assetto_titles_are_told_apart_by_their_process() {
         let running = RunningProcesses::new(["AC2-Win64-Shipping.exe"]);
         let sink: Sink = Arc::new(|_| {});
-        let mut active: Vec<_> = GameDisplay::all(sink)
+        let mut active: Vec<_> = GameDisplay::all(sink, CoachMode::Muted)
             .into_iter()
             .filter_map(|mut display| {
                 display
@@ -239,6 +256,7 @@ mod tests {
             game: &GAMES[0],
             stop: Arc::new(AtomicBool::new(true)),
             sink: Arc::new(|_| {}),
+            coach_mode: CoachMode::Muted,
             received_first: AtomicBool::new(false),
         };
         let started = std::time::Instant::now();
