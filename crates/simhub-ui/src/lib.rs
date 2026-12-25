@@ -1,5 +1,6 @@
 slint::include_modules!();
 
+pub mod debrief;
 pub mod window_state;
 
 use chrono::Local;
@@ -19,6 +20,7 @@ const IDLE_KIND: i32 = 4;
 /// through a [`DashboardHandle`].
 pub struct DashboardUi {
     window: DashboardWindow,
+    debrief: debrief::DebriefUi,
     _clock: Timer,
     _placement: Option<Timer>,
 }
@@ -56,7 +58,26 @@ impl DashboardUi {
         window.set_dashboard_kind(IDLE_KIND);
         wire_settings(&window, &Arc::new(Mutex::new(SettingsModal::default())));
         window.set_settings_open(false);
-        let placement = remember_placement(&window);
+        let placement = remember_placement(&window, window_state::default_path());
+
+        let debrief = debrief::DebriefUi::new()?;
+        let (debrief_weak, debrief_state) = debrief.toggle_handle();
+        window.on_toggle_debrief(move || debrief::toggle_with(&debrief_weak, &debrief_state));
+        let (close_weak, _) = debrief.toggle_handle();
+        window.on_close_debrief(move || debrief::hide_with(&close_weak));
+        let (closing_weak, _) = debrief.toggle_handle();
+        window.window().on_close_requested(move || {
+            // Closing the dashboard ends the app even if the debrief
+            // window is open; otherwise it would orphan the debrief as
+            // the only window.
+            if let Some(debrief_window) = closing_weak.upgrade() {
+                let _ = debrief_window.hide();
+            }
+            let _ = slint::invoke_from_event_loop(|| {
+                let _ = slint::quit_event_loop();
+            });
+            slint::CloseRequestResponse::HideWindow
+        });
 
         let weak_window = window.as_weak();
         let clock = Timer::default();
@@ -69,6 +90,7 @@ impl DashboardUi {
 
         Ok(Self {
             window,
+            debrief,
             _clock: clock,
             _placement: placement,
         })
@@ -84,6 +106,12 @@ impl DashboardUi {
     /// Shows a snapshot, or the waiting screen for `None`. UI thread only.
     pub fn show(&self, snapshot: Option<DashboardSnapshot>, status: &str) {
         apply(&self.window, snapshot, status);
+    }
+
+    /// Supplies the laps the debrief window shows when it is opened.
+    /// UI thread only.
+    pub fn set_debrief_data(&self, data: debrief::DebriefData) {
+        self.debrief.set_data(data);
     }
 
     /// Runs the event loop until the window is closed.
@@ -133,37 +161,37 @@ const DISPLAY_HEIGHT: u32 = 1050;
 /// being stopped any other way.
 ///
 /// The returned timer does the saving and has to be kept alive.
-fn remember_placement(window: &DashboardWindow) -> Option<Timer> {
-    let Some(path) = window_state::default_path() else {
+fn remember_placement<C: ComponentHandle + 'static>(
+    component: &C,
+    path: Option<std::path::PathBuf>,
+) -> Option<Timer> {
+    let Some(path) = path else {
         log::warn!("No settings directory; the window position will not be remembered");
         return None;
     };
 
     let saved = window_state::load(&path);
-    window
-        .window()
-        .set_size(slint::PhysicalSize::new(DISPLAY_WIDTH, DISPLAY_HEIGHT));
+    let window = component.window();
+    window.set_size(slint::PhysicalSize::new(DISPLAY_WIDTH, DISPLAY_HEIGHT));
     if let Some(state) = saved {
         if window_state::on_a_monitor(state.centre()) {
-            window
-                .window()
-                .set_position(slint::PhysicalPosition::new(state.x, state.y));
+            window.set_position(slint::PhysicalPosition::new(state.x, state.y));
         } else {
             log::info!("The saved window position is off every monitor; using the default");
         }
         if state.maximized {
-            window.window().set_maximized(true);
+            window.set_maximized(true);
         }
     }
 
-    let weak = window.as_weak();
+    let weak = component.as_weak();
     let mut last = saved;
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, PLACEMENT_CHECK, move || {
-        let Some(window) = weak.upgrade() else {
+        let Some(component) = weak.upgrade() else {
             return;
         };
-        let window = window.window();
+        let window = component.window();
         if !window.is_visible() || window.is_minimized() {
             return;
         }
@@ -238,6 +266,18 @@ impl DashboardHandle {
 /// Shows one fixed snapshot, for the demo mode.
 pub fn run(snapshot: DashboardSnapshot) -> Result<(), Box<dyn Error>> {
     let ui = DashboardUi::new()?;
+    ui.show(Some(snapshot), "DEMO DATA");
+    ui.run()
+}
+
+/// Shows one fixed snapshot with debrief data behind the `D` key, for
+/// the `--demo race` mode whose synthetic laps feed the debrief window.
+pub fn run_with_debrief(
+    snapshot: DashboardSnapshot,
+    data: debrief::DebriefData,
+) -> Result<(), Box<dyn Error>> {
+    let ui = DashboardUi::new()?;
+    ui.set_debrief_data(data);
     ui.show(Some(snapshot), "DEMO DATA");
     ui.run()
 }

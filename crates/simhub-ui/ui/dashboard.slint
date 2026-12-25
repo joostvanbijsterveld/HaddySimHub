@@ -1041,7 +1041,11 @@ export component DashboardWindow inherits Window {
     callback settings_open_requested;
     callback settings_close_requested;
 
+    callback toggle_debrief;
+    callback close_debrief;
+
     title: root.title_text;
+    forward-focus: key_scope;
     min-width: 1440px;
     preferred-width: 1680px;
     min-height: 900px;
@@ -1509,8 +1513,19 @@ export component DashboardWindow inherits Window {
         // the scope would swallow the window's first press to take focus.
         focus-on-click: false;
         key-pressed(event) => {
-            if (event.text == Key.Escape && root.settings_open) {
-                root.settings_close_requested();
+            if (root.settings_open) {
+                if (event.text == Key.Escape) {
+                    root.settings_close_requested();
+                    key_scope.focus();
+                    accept
+                } else {
+                    reject
+                }
+            } else if (event.text == "d" || event.text == "D") {
+                root.toggle_debrief();
+                accept
+            } else if (event.text == Key.Escape) {
+                root.close_debrief();
                 accept
             } else {
                 reject
@@ -1518,6 +1533,21 @@ export component DashboardWindow inherits Window {
         }
     }
 
+    key_scope := FocusScope {
+        key-pressed(event) => {
+            if (root.settings_open) {
+                reject
+            } else if (event.text == "d" || event.text == "D") {
+                root.toggle_debrief();
+                accept
+            } else if (event.text == Key.Escape) {
+                root.close_debrief();
+                accept
+            } else {
+                reject
+            }
+        }
+    }
     if root.settings_open: Rectangle {
         width: root.width;
         height: root.height;
@@ -1525,7 +1555,10 @@ export component DashboardWindow inherits Window {
 
         TouchArea {
             mouse-cursor: pointer;
-            clicked => root.settings_close_requested();
+            clicked => {
+                root.settings_close_requested();
+                key_scope.focus();
+            }
         }
 
         Rectangle {
@@ -1578,7 +1611,10 @@ export component DashboardWindow inherits Window {
 
                         close-touch := TouchArea {
                             mouse-cursor: pointer;
-                            clicked => root.settings_close_requested();
+                            clicked => {
+                                root.settings_close_requested();
+                                key_scope.focus();
+                            }
                         }
                     }
                 }

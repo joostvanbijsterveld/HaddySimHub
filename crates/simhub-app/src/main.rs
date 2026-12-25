@@ -54,6 +54,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let options = Options::parse();
 
     if let Some(demo) = options.demo {
+        if let Some(data) = demo_debrief(demo) {
+            return simhub_ui::run_with_debrief(
+                simhub_core::demo_dashboard(DashboardKind::Race),
+                data,
+            );
+        }
         return simhub_ui::run(simhub_core::demo_dashboard(demo.into()));
     }
 
@@ -85,6 +91,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         log::error!("The displays runner panicked");
     }
     Ok(())
+}
+
+/// The debrief data behind the `D` key: only the race demo carries
+/// synthetic laps; every other mode opens the debrief's empty state.
+fn demo_debrief(demo: Demo) -> Option<simhub_ui::debrief::DebriefData> {
+    if !matches!(demo, Demo::Race) {
+        return None;
+    }
+    let history = simhub_laplog::demo_lap_history();
+    Some(simhub_ui::debrief::DebriefData::from_session(
+        history.session_laps,
+        Some(history.best_lap),
+    ))
 }
 
 /// Keeps exactly one game feeding the dashboard as games come and go.
@@ -155,6 +174,22 @@ mod tests {
     #[test]
     fn an_unknown_option_is_rejected_rather_than_ignored() {
         assert!(Options::try_parse_from(["HaddySimHub", "--capture", "x"]).is_err());
+    }
+
+    #[test]
+    fn only_the_race_demo_supplies_debrief_data() {
+        let data = demo_debrief(Demo::Race).expect("the race demo carries synthetic laps");
+        assert_eq!(data.comparison().laps.len(), 4);
+        assert_eq!(data.comparison().omitted_in_out_laps, 1);
+        assert_eq!(data.laps().len(), 4);
+        assert!(data.best_lap().is_some());
+
+        for demo in [Demo::Rally, Demo::Truck, Demo::Flight] {
+            assert!(
+                demo_debrief(demo).is_none(),
+                "non-race demos open the debrief empty state"
+            );
+        }
     }
 
     #[test]
