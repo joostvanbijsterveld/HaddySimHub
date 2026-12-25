@@ -20,6 +20,8 @@ setup_case() {
     FACTORY_WORKTREE="$CASE_DIR/worktree"
     FACTORY_SCENARIO="$scenario"
     GH_STATE="$CASE_DIR/gh-state"
+    GH_READY="$CASE_DIR/ready"
+    GH_SCAN_CALLED="$CASE_DIR/readiness-calls"
     OUT="$CASE_DIR/stdout"
     ERR="$CASE_DIR/stderr"
     mkdir -p "$HOME/.local/bin" "$FACTORY_REPO/log" "$FACTORY_WORKTREE"
@@ -42,7 +44,15 @@ case "$*" in
     "repo view --json nameWithOwner -q .nameWithOwner")
         printf 'joostvanbijsterveld/HaddySimHub\n' ;;
     "issue list "*)
-        if [ "$FACTORY_SCENARIO" = "all-ineligible" ] && [ ! -e "$GH_STATE" ]; then
+        if [ "$FACTORY_SCENARIO" = "readiness-scan" ] &&
+            [ -e "$GH_READY" ] && [ ! -e "$GH_STATE" ]; then
+            printf '[{"number":11,"title":"Eligible issue","url":"https://example.test/11","createdAt":"2026-01-01T00:00:00Z","labels":[{"name":"ready"},{"name":"risk:low"}]}]\n'
+        elif { [ "$FACTORY_SCENARIO" = "readiness-failure" ] ||
+            [ "$FACTORY_SCENARIO" = "readiness-candidate-failure" ]; } &&
+            [ ! -e "$GH_STATE" ]; then
+            touch "$GH_STATE"
+            printf '[{"number":14,"title":"Already queued issue","url":"https://example.test/14","createdAt":"2026-01-01T00:00:00Z","labels":[{"name":"ready"},{"name":"risk:low"}]}]\n'
+        elif [ "$FACTORY_SCENARIO" = "all-ineligible" ] && [ ! -e "$GH_STATE" ]; then
             touch "$GH_STATE"
             printf '[{"number":9,"title":"Unclassified issue","url":"https://example.test/9","createdAt":"2026-01-01T00:00:00Z","labels":[{"name":"ready"}]}]\n'
         elif { [ "$FACTORY_SCENARIO" = "processed" ] ||
@@ -75,8 +85,31 @@ case "$*" in
         else
             printf 'CLOSED\n'
         fi ;;
+    "issue edit 11 --add-label ready")
+        touch "$GH_READY" ;;
     "api "*)
-        printf '[]\n' ;;
+        case "$*" in
+            *"/issues?state=open&per_page=100"*)
+                printf x >>"$GH_SCAN_CALLED"
+                if [ "$FACTORY_SCENARIO" = "readiness-scan" ]; then
+                    printf '[[{"number":11,"labels":[{"name":"risk:low"}]}]]\n'
+                elif [ "$FACTORY_SCENARIO" = "readiness-candidate-failure" ]; then
+                    printf '[[{"number":15,"labels":[{"name":"risk:low"}]}]]\n'
+                elif [ "$FACTORY_SCENARIO" = "readiness-failure" ]; then
+                    exit 1
+                else
+                    printf '[[]]\n'
+                fi ;;
+            *"/pulls?state=open&per_page=100"*) printf '[[]]\n' ;;
+            *"/issues/11/dependencies/blocked_by"*) ;;
+            *"/issues/11")
+                LABELS='{"name":"risk:low"}'
+                [ ! -e "$GH_READY" ] || LABELS="${LABELS},{\"name\":\"ready\"}"
+                printf '{"number":11,"state":"open","labels":[%s]}\n' "$LABELS" ;;
+            *"/issues/15")
+                exit 1 ;;
+            *) printf '[]\n' ;;
+        esac ;;
     *)
         exit 0 ;;
 esac
@@ -84,6 +117,9 @@ SH
 cat >"$HOME/.local/bin/opencode" <<'SH'
 #!/usr/bin/env bash
 case "$FACTORY_SCENARIO" in
+    readiness-scan)
+        touch "$GH_STATE"
+        printf 'FACTORY-OUTCOME: merged — test run\n' ;;
     agent-failure)
         printf 'FACTORY-OUTCOME: failed — test failure\n'
         exit 1 ;;
@@ -104,7 +140,7 @@ case "$FACTORY_SCENARIO" in
 esac
 SH
     chmod +x "$HOME/.local/bin/git" "$HOME/.local/bin/gh" "$HOME/.local/bin/opencode"
-    export HOME FACTORY_REPO FACTORY_WORKTREE FACTORY_SCENARIO GH_STATE
+    export HOME FACTORY_REPO FACTORY_WORKTREE FACTORY_SCENARIO GH_STATE GH_READY GH_SCAN_CALLED
 }
 
 run_script() {
@@ -144,15 +180,48 @@ fi
 setup_case "issue-pr-noop" "issue-pr-noop"
 run_script --issue 1
 RC=$?
-if [ "$RC" -eq 0 ] && [ ! -s "$OUT" ] && [ ! -s "$ERR" ]; then
-    pass "issue override with an existing PR stays silent"
+if [ "$RC" -eq 0 ] && [ ! -s "$OUT" ] && [ ! -s "$ERR" ] && [ ! -e "$GH_SCAN_CALLED" ]; then
+    pass "issue override with an existing PR stays silent and skips readiness scanning"
 else
-    fail "issue override with an existing PR stays silent (rc=$RC, stdout=$(cat "$OUT"), stderr=$(cat "$ERR"))"
+    fail "issue override with an existing PR stays silent and skips readiness scanning (rc=$RC, stdout=$(cat "$OUT"), stderr=$(cat "$ERR"))"
 fi
 if grep -q "issue #1 already has open PR #22" "$FACTORY_REPO/log/factory-daily.log"; then
     pass "issue override PR detail remains in the daily log"
 else
     fail "issue override PR detail remains in the daily log"
+fi
+setup_case "readiness-scan" "readiness-scan"
+run_script
+RC=$?
+if [ "$RC" -eq 0 ] && [ -e "$GH_READY" ] && [ -e "$GH_STATE" ] &&
+    [ "$(wc -c <"$GH_SCAN_CALLED")" -eq 1 ] &&
+    grep -q "Picked issue #11: Eligible issue" "$FACTORY_REPO/log/factory-daily.log"; then
+    pass "first-pick scan promotes same-run work and does not repeat before the next pick"
+else
+    fail "first-pick scan promotes same-run work and does not repeat before the next pick"
+fi
+
+setup_case "readiness-failure" "readiness-failure"
+run_script
+RC=$?
+if [ "$RC" -eq 0 ] && [ "$(wc -c <"$GH_SCAN_CALLED")" -eq 1 ] &&
+    grep -q "WARNING: readiness scan failed before queue selection" "$FACTORY_REPO/log/factory-daily.log" &&
+    grep -q "Picked issue #14: Already queued issue" "$FACTORY_REPO/log/factory-daily.log"; then
+    pass "a failed scan still leaves existing ready work selectable"
+else
+    fail "a failed scan still leaves existing ready work selectable"
+fi
+
+setup_case "readiness-candidate-failure" "readiness-candidate-failure"
+run_script
+RC=$?
+if [ "$RC" -eq 0 ] && [ "$(wc -c <"$GH_SCAN_CALLED")" -eq 1 ] &&
+    grep -q "could not read issue #15; skipping it" "$FACTORY_REPO/log/factory-daily.log" &&
+    grep -q "WARNING: readiness scan failed before queue selection" "$FACTORY_REPO/log/factory-daily.log" &&
+    grep -q "Picked issue #14: Already queued issue" "$FACTORY_REPO/log/factory-daily.log"; then
+    pass "an issue-level scan failure still leaves existing ready work selectable"
+else
+    fail "an issue-level scan failure still leaves existing ready work selectable"
 fi
 
 setup_case "locked" "empty"
@@ -188,7 +257,8 @@ fi
 setup_case "dry-run" "empty"
 run_script --dry-run
 RC=$?
-if [ "$RC" -eq 0 ] && grep -q "Dry run: no eligible ready low/medium/high issue" "$OUT"; then
+if [ "$RC" -eq 0 ] && grep -q "Dry run: no eligible ready low/medium/high issue" "$OUT" &&
+    [ ! -e "$GH_SCAN_CALLED" ]; then
     pass "manual dry run remains visible"
 else
     fail "manual dry run remains visible (rc=$RC, stdout=$(cat "$OUT"))"

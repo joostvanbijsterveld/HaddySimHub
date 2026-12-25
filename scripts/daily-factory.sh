@@ -462,6 +462,7 @@ HANDED_OVER=0
 # closed yet: its dependents can only be promoted once GitHub closes
 # it, so the drained check waits once (see the loop below).
 PENDING_UNBLOCK=0
+READINESS_SCAN_ATTEMPTED=0
 
 # Promote the dependents of a just-closed issue, synchronously,
 # mirroring .github/workflows/unblock-dependents.yml: a dependent
@@ -681,6 +682,16 @@ while :; do
     fi
 
     prepare_factory_worktree
+
+    if [ -z "$ISSUE_OVERRIDE" ] && [ "$READINESS_SCAN_ATTEMPTED" -eq 0 ]; then
+        # A failed scan is retried on the next daily run, not before a later pick.
+        READINESS_SCAN_ATTEMPTED=1
+        "$SCRIPT_DIR/sync-factory-readiness.sh" 2>&1 |
+            while IFS= read -r line; do
+                [ -n "$line" ] && log "$line"
+            done ||
+            log "WARNING: readiness scan failed before queue selection"
+    fi
 
     pick_issue
     if [ -z "${PICK:-}" ]; then
