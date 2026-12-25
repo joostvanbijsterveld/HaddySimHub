@@ -772,6 +772,7 @@ fn to_slint_metric(metric: CoreMetric) -> Metric {
 mod tests {
     use super::*;
     use simhub_core::{DashboardKind, Metric as CoreMetric, demo_dashboard};
+    use std::{cell::Cell, rc::Rc};
 
     #[test]
     fn race_lap_delta_values_keep_their_sign_and_direction() {
@@ -934,7 +935,7 @@ mod tests {
     }
 
     #[test]
-    fn settings_requests_drive_the_window_open_state() {
+    fn dashboard_controls_preserve_debrief_and_settings_behavior() {
         // Creating a window needs a display; a headless Linux test host has none
         // (Windows CI and Xvfb-wrapped runs execute this for real).
         if cfg!(not(windows)) && std::env::var_os("DISPLAY").is_none() {
@@ -942,8 +943,68 @@ mod tests {
         }
         let ui = DashboardUi::new().unwrap();
         let window = &ui.window;
+        let debrief_open = Rc::new(Cell::new(false));
+        let callback_state = Rc::clone(&debrief_open);
+        window.on_toggle_debrief(move || callback_state.set(!callback_state.get()));
+        let close_state = Rc::clone(&debrief_open);
+        window.on_close_debrief(move || close_state.set(false));
 
         assert!(!window.get_settings_open());
+        assert!(!window.get_debrief_button_visible());
+
+        window
+            .window()
+            .set_size(slint::PhysicalSize::new(DISPLAY_WIDTH, DISPLAY_HEIGHT));
+        window.set_dashboard_kind(0);
+        window.show().unwrap();
+        assert!(window.get_debrief_button_visible());
+
+        let click_at = |position: slint::LogicalPosition| {
+            window
+                .window()
+                .dispatch_event(slint::platform::WindowEvent::PointerPressed {
+                    position,
+                    button: slint::platform::PointerEventButton::Left,
+                });
+            window
+                .window()
+                .dispatch_event(slint::platform::WindowEvent::PointerReleased {
+                    position,
+                    button: slint::platform::PointerEventButton::Left,
+                });
+        };
+        let button_position = slint::LogicalPosition::new(1560.0, 30.0);
+        click_at(button_position);
+        assert!(debrief_open.get());
+        click_at(button_position);
+        assert!(!debrief_open.get());
+
+        let press_key = |text: slint::SharedString| {
+            window
+                .window()
+                .dispatch_event(slint::platform::WindowEvent::KeyPressed { text });
+        };
+        press_key("D".into());
+        assert!(debrief_open.get());
+        press_key("D".into());
+        assert!(!debrief_open.get());
+
+        for kind in [1, 2, 3, IDLE_KIND] {
+            window.set_dashboard_kind(kind);
+            assert!(!window.get_debrief_button_visible());
+        }
+
+        window
+            .window()
+            .set_size(slint::PhysicalSize::new(1440, 900));
+        window.set_dashboard_kind(0);
+        click_at(slint::LogicalPosition::new(1320.0, 30.0));
+        assert!(debrief_open.get());
+        click_at(slint::LogicalPosition::new(1320.0, 30.0));
+        assert!(!debrief_open.get());
+
+        click_at(slint::LogicalPosition::new(1410.0, 30.0));
+        assert!(window.get_settings_open());
         window.invoke_settings_open_requested();
         assert!(window.get_settings_open());
         // A snapshot update renders behind the modal and must not close it.
@@ -953,12 +1014,23 @@ mod tests {
             "DEMO DATA",
         );
         assert!(window.get_settings_open());
-        window.invoke_settings_open_requested();
-        assert!(window.get_settings_open());
-        window.invoke_settings_close_requested();
+        press_key("D".into());
+        assert!(!debrief_open.get());
+        press_key(slint::platform::Key::Escape.into());
         assert!(!window.get_settings_open());
         window.invoke_settings_close_requested();
         assert!(!window.get_settings_open());
+        window.invoke_settings_close_requested();
+        assert!(!window.get_settings_open());
+        press_key("D".into());
+        assert!(debrief_open.get());
+        press_key(slint::platform::Key::Escape.into());
+        assert!(!debrief_open.get());
+        press_key("D".into());
+        assert!(debrief_open.get());
+        press_key("D".into());
+        assert!(!debrief_open.get());
+        window.hide().unwrap();
     }
 
     #[test]
