@@ -1037,6 +1037,7 @@ export component DashboardWindow inherits Window {
     in property <string> clutch_trace;
     in property <string> throttle_trace;
     in property <bool> settings_open: false;
+    out property <bool> debrief_button_visible: root.dashboard_kind == 0;
 
     callback settings_open_requested;
     callback settings_close_requested;
@@ -1059,7 +1060,10 @@ export component DashboardWindow inherits Window {
         HorizontalLayout {
             height: 40px;
             spacing: 10px;
-            Text { text: ""; width: 360px; }
+            Text {
+                text: "";
+                width: root.debrief_button_visible ? 490px : 360px;
+            }
             Text {
                 text: root.clock_text;
                 color: #ffffff;
@@ -1077,6 +1081,31 @@ export component DashboardWindow inherits Window {
                 horizontal-alignment: right;
                 width: 310px;
                 vertical-alignment: center;
+            }
+            if root.debrief_button_visible: Rectangle {
+                width: 120px;
+                height: 40px;
+                background: debrief-touch.has-hover ? #3a3e52 : #34374a;
+                border-width: 1px;
+                border-color: #3c4059;
+                border-radius: 8px;
+
+                Text {
+                    text: "Debrief (D)";
+                    width: parent.width;
+                    height: parent.height;
+                    color: #d1d8e6;
+                    font-size: 14px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                debrief-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.toggle_debrief();
+                    }
+                }
             }
             Rectangle {
                 width: 40px;
