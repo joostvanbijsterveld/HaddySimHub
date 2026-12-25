@@ -42,8 +42,13 @@ blank issues are off, so an issue starts as a change or a bug.
 same headings. `analyze-bug` reads Trigger / Observed / Expected, and `refine`
 takes Goal, scope and acceptance criteria as its input.
 
-The templates set no `ready` or `risk:*` label: whether the factory may pick the
-issue up is your decision, and the risk follows the diff.
+The templates set no `ready` or `risk:*` label. Before the first normal queue
+selection in each daily run, the factory adds `ready` to open low- and
+medium-risk issues with exactly one recognized risk label, completed blockers
+(or no blockers), and neither `needs-human` nor an open PR carrying
+case-insensitive `Fixes #<n>`. The scan only adds labels; it does not remove
+existing `ready` labels, and it does not run for `--dry-run` or `--issue`. The
+risk follows the diff.
 
 ## Risk decides who lands it
 
