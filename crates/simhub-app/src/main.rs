@@ -6,7 +6,7 @@ use clap::{Parser, ValueEnum};
 use simhub_core::DashboardKind;
 use simhub_core::lifecycle::{DisplaysRunner, RunningProcesses, Selection};
 use simhub_core::live::LiveDashboard;
-use simhub_games::{GAMES, GameDisplay, Sink};
+use simhub_games::{CoachMode, GAMES, Game, GameDisplay, Sink};
 use simhub_ui::{DashboardHandle, DashboardUi};
 use std::error::Error;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,6 +29,27 @@ struct Options {
     /// Show a dashboard filled with sample data instead of reading a game.
     #[arg(long, value_name = "DASHBOARD")]
     demo: Option<Demo>,
+
+    /// ACC coaching mode for this run.
+    #[arg(long, value_enum, default_value = "muted")]
+    coach_mode: CoachModeArg,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum CoachModeArg {
+    Muted,
+    Debrief,
+    Live,
+}
+
+impl From<CoachModeArg> for CoachMode {
+    fn from(mode: CoachModeArg) -> Self {
+        match mode {
+            CoachModeArg::Muted => Self::Muted,
+            CoachModeArg::Debrief => Self::DebriefOnly,
+            CoachModeArg::Live => Self::LiveAndDebrief,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -51,23 +72,34 @@ impl From<Demo> for DashboardKind {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let options = Options::parse();
+    dispatch_startup(Options::parse(), run_demo, run_live)
+}
 
+fn dispatch_startup<R>(
+    options: Options,
+    run_demo: impl FnOnce(Demo) -> R,
+    run_live: impl FnOnce(bool, CoachMode) -> R,
+) -> R {
     if let Some(demo) = options.demo {
-        if let Some(data) = demo_debrief(demo) {
-            return simhub_ui::run_with_debrief(
-                simhub_core::demo_dashboard(DashboardKind::Race),
-                data,
-            );
-        }
-        return simhub_ui::run(simhub_core::demo_dashboard(demo.into()));
+        run_demo(demo)
+    } else {
+        run_live(options.no_update, options.coach_mode.into())
     }
+}
 
+fn run_demo(demo: Demo) -> Result<(), Box<dyn Error>> {
+    if let Some(data) = demo_debrief(demo) {
+        return simhub_ui::run_with_debrief(simhub_core::demo_dashboard(DashboardKind::Race), data);
+    }
+    simhub_ui::run(simhub_core::demo_dashboard(demo.into()))
+}
+
+fn run_live(no_update: bool, coach_mode: CoachMode) -> Result<(), Box<dyn Error>> {
     let _logger = logging::setup()?;
     log::info!("HaddySimHub {}", simhub_update::current_version());
 
     simhub_update::stop_other_instances();
-    if !options.no_update {
+    if !no_update {
         simhub_update::update_at_startup();
     }
 
@@ -80,7 +112,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let handle = handle.clone();
         std::thread::Builder::new()
             .name("displays-runner".into())
-            .spawn(move || run_displays(&handle, &stop))?
+            .spawn(move || run_displays(&handle, &stop, coach_mode))?
     };
 
     ui.run()?;
@@ -107,12 +139,11 @@ fn demo_debrief(demo: Demo) -> Option<simhub_ui::debrief::DebriefData> {
 }
 
 /// Keeps exactly one game feeding the dashboard as games come and go.
-fn run_displays(handle: &DashboardHandle, stop: &AtomicBool) {
+fn run_displays(handle: &DashboardHandle, stop: &AtomicBool, coach_mode: CoachMode) {
     let dashboard = Arc::new(Mutex::new(LiveDashboard::new()));
-    let displays = GAMES
-        .iter()
-        .map(|game| GameDisplay::new(game, sink(handle, &dashboard, game.description)))
-        .collect();
+    let displays = game_displays(coach_mode, |game| {
+        sink(handle, &dashboard, game.description)
+    });
     let mut runner = DisplaysRunner::new(displays);
     let mut system = System::new();
 
@@ -138,6 +169,16 @@ fn run_displays(handle: &DashboardHandle, stop: &AtomicBool) {
     }
 
     runner.shutdown();
+}
+
+fn game_displays(
+    coach_mode: CoachMode,
+    mut make_sink: impl FnMut(&'static Game) -> Sink,
+) -> Vec<GameDisplay> {
+    GAMES
+        .iter()
+        .map(|game| GameDisplay::new(game, make_sink(game), coach_mode))
+        .collect()
 }
 
 /// Where one game's updates go: through the shared dashboard state, which keeps
@@ -195,10 +236,73 @@ mod tests {
     #[test]
     fn options_parse() {
         let options = Options::try_parse_from(["HaddySimHub", "--no-update"]).unwrap();
-        assert!(options.no_update);
-        assert!(options.demo.is_none());
+        let mut selected_mode = None;
+        dispatch_startup(
+            options,
+            |_| panic!("a live run should not take the demo path"),
+            |no_update, mode| {
+                assert!(no_update);
+                selected_mode = Some(mode);
+            },
+        );
+        assert_eq!(selected_mode, Some(CoachMode::Muted));
 
         let demo = Options::try_parse_from(["HaddySimHub", "--demo", "truck"]).unwrap();
         assert!(matches!(demo.demo, Some(Demo::Truck)));
+    }
+
+    #[test]
+    fn every_coach_mode_spelling_maps_to_the_engine_mode() {
+        for (spelling, expected) in [
+            ("muted", CoachMode::Muted),
+            ("debrief", CoachMode::DebriefOnly),
+            ("live", CoachMode::LiveAndDebrief),
+        ] {
+            let options =
+                Options::try_parse_from(["HaddySimHub", "--coach-mode", spelling]).unwrap();
+            let mut selected_mode = None;
+            dispatch_startup(
+                options,
+                |_| panic!("a live run should not take the demo path"),
+                |no_update, mode| {
+                    let displays = game_displays(mode, |_| Arc::new(|_| {}));
+                    let display_modes: Vec<_> =
+                        displays.iter().map(GameDisplay::coach_mode).collect();
+                    selected_mode = Some((no_update, mode, display_modes));
+                },
+            );
+            assert_eq!(
+                selected_mode,
+                Some((false, expected, vec![expected; GAMES.len()]))
+            );
+        }
+    }
+
+    #[test]
+    fn an_unknown_coach_mode_is_rejected_by_clap() {
+        let error = Options::try_parse_from(["HaddySimHub", "--coach-mode", "quiet"])
+            .err()
+            .expect("Clap rejects an unsupported coach mode");
+
+        assert_eq!(error.kind(), clap::error::ErrorKind::InvalidValue);
+        assert!(error.to_string().contains("invalid value"));
+    }
+
+    #[test]
+    fn the_demo_option_still_accepts_a_coach_mode() {
+        let options =
+            Options::try_parse_from(["HaddySimHub", "--demo", "truck", "--coach-mode", "live"])
+                .unwrap();
+
+        let mut demo_selected = false;
+        let mut live_selected = false;
+        dispatch_startup(
+            options,
+            |demo| demo_selected = matches!(demo, Demo::Truck),
+            |_, _| live_selected = true,
+        );
+
+        assert!(demo_selected);
+        assert!(!live_selected);
     }
 }
