@@ -140,6 +140,10 @@ compile the app, so install them on demand.
   commit on `main`. An issue the factory may pick up carries `ready`;
   `risk:low`, `risk:medium` and `risk:high` say who lands it. A change closes its
   issue with `Fixes #<n>`.
+- Every issue also carries exactly one area label: `area:app` for end-user
+  application and game-integration work, or `area:factory` for factory automation,
+  agents, skills, scripts and workflow documentation. Area is independent of bug,
+  risk and readiness labels; see [`docs/factory.md`](./docs/factory.md#the-issue-shape).
 - `main` is protected: direct pushes are rejected. `land` opens a thin PR so the
   required check can run, and squash-merges it for low and medium risk. High risk
   stops at the open PR for a human (never auto-merged). Unattended high-risk
