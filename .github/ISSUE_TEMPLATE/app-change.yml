@@ -1,5 +1,7 @@
-name: Change
-description: A small change the factory can carry to main — one behaviour in one place.
+name: App change
+description: A small change to the end-user HaddySimHub application.
+labels:
+  - area:app
 body:
   - type: markdown
     attributes:

@@ -13,7 +13,12 @@ Everything that lands in the issue is in English. Ask the user in the language t
 
 Read and follow `.agents/shared/intake.md`. Categories: **Description**, **Refinement** / **Bug analysis** / **Plan file** (read it: answers there are input and are not asked again), **Current branch** (the issue covers work already started there), **Issue** (already filed → never create a second one; show it and offer `refine` or the next step).
 
-Classify the issue as **bug** or **change** — the two templates in `.github/ISSUE_TEMPLATE/`; blank issues are off, so there is no third shape. Docs, tech debt and refactors are a **change**; wrong behaviour someone can point at is a **bug**. Challenge the first framing: a named solution is questioned for the problem behind it, and a "bug" whose expectation nobody can source may be a change or works as designed. Unclear → ask it in round 1.
+Classify the issue's **area** and its **shape** independently:
+- Every issue gets exactly one area label:
+  - Choose `area:app` when the primary outcome changes the end-user app, such as game support, telemetry, dashboards or coaching behavior.
+  - Choose `area:factory` when the primary outcome changes issue intake or factory tooling, such as issue forms, skills, agents, scripts or workflow docs.
+  - Choose by the primary goal, not by every supporting file a change touches.
+- Its shape is **bug** or **change**. The four forms in `.github/ISSUE_TEMPLATE/` combine each area with each shape; blank issues are off. Docs, tech debt and refactors are a **change**; wrong behaviour someone can point at is a **bug**. Challenge the first framing: a named solution is questioned for the problem behind it, and a "bug" whose expectation nobody can source may be a change or works as designed. Unclear → ask it in round 1.
 
 Before questioning, check that it is not already filed:
 
@@ -74,7 +79,7 @@ After each round, re-score the dimensions. Stop asking when every remaining gap 
 
 Title: one specific sentence in the present tense naming the observable problem or wanted outcome (for example `ETS2 fuel line is red even when the range covers the route`). Not the solution, not "Fix bug".
 
-Body: the template headings exactly (`.github/ISSUE_TEMPLATE/bug.yml` or `change.yml`; `docs/factory.md` is the shape `analyze-bug` and `refine` read). Only sections that apply, plus **Open questions** after them when any remain.
+Body: use the headings of the matching app/factory bug or change form in `.github/ISSUE_TEMPLATE/`; `docs/factory.md` is the shape `analyze-bug` and `refine` read. Only sections that apply, plus **Open questions** after them when any remain.
 
 Bug:
 
@@ -131,10 +136,10 @@ Ask once: **Create the issue** (Recommended), **Edit first** (the user says what
 
 On "Create":
 1. Write the body to a temporary `.md` file in the OS temp directory.
-2. `gh issue create --title "<title>" --body-file <temp file> [--label bug] [--label ready] [--label risk:<level>]`, then delete the temp file.
+2. `gh issue create --title "<title>" --body-file <temp file> --label <chosen area label> [--label bug] [--label ready] [--label risk:<level>]`, then delete the temp file. The chosen area label is exactly one of `area:app` and `area:factory`.
 3. Show the returned number and URL.
 
-Labels: a bug takes `bug` (as its template sets). `ready` and `risk:*` are added only when round 3 settled them — `ready` means the factory may pick it up, so never on an issue with open mandatory questions; a `risk:*` label follows the classification in step 2, and the diff wins over the label when it turns out different. `risk:high` means human-merge PR lane (never auto-merged): eligible PR-lane high-risk classes (dashboard layout/window change, cross-crate feature/addition, not refactor) may be marked `ready` when clear and small enough, but true-dangerous classes (updater, release/CD, CI/branch protection, security-sensitive code/network listeners/install-dir writes, saved window-config shape, SimConnect interop, cross-crate refactor) must not be marked `ready` for unattended pickup. `ready` is not auto-added to `risk:high` dependents by unblock automation; a human re-adds it after re-evaluation. Do not assign or comment, and do not start the work.
+Labels: every issue gets exactly one area label. A bug takes `bug` (as its form sets); existing `bug` and `enhancement` labels, when applicable, remain independent from the area label. Area labels do not replace `ready` or `risk:*`. `ready` and `risk:*` are added only when round 3 settled them — `ready` means the factory may pick it up, so never on an issue with open mandatory questions; a `risk:*` label follows the classification in step 2, and the diff wins over the label when it turns out different. `risk:high` means human-merge PR lane (never auto-merged): eligible PR-lane high-risk classes (dashboard layout/window change, cross-crate feature/addition, not refactor) may be marked `ready` when clear and small enough, but true-dangerous classes (updater, release/CD, CI/branch protection, security-sensitive code/network listeners/install-dir writes, saved window-config shape, SimConnect interop, cross-crate refactor) must not be marked `ready` for unattended pickup. `ready` is not auto-added to `risk:high` dependents by unblock automation; a human re-adds it after re-evaluation. Do not assign or comment, and do not start the work.
 
 Then one line for the next step:
 - bug with an unknown cause → `analyze-bug`
@@ -149,7 +154,7 @@ Then one line for the next step:
 - Evidence: <the observation or outcome the issue rests on, one line>
 - Scope: <in / out in one line>
 - Size: <fits budget | split proposed>; Risk: <low | medium | high | undecided>
-- Labels: <bug | ready | risk:* | none>
+- Labels: <area:app | area:factory> [bug] [ready] [risk:*]
 - Open: <n — for whom>
 - Created: <url | not created: reason>
 ```
@@ -161,6 +166,7 @@ Then one line for the next step:
 - Fill a product gap with an assumption presented as a requirement. An assumption is marked `assumption — confirm with <who>`.
 - Ask a question that `gh`, the code or the docs already answer.
 - Add `ready` to an issue with open mandatory questions, or a `risk:*` label nobody classified.
+- Create an issue without exactly one area label matching its primary goal.
 - Start the work, edit an existing issue, add labels the user did not settle, or write a project file. The only files are the temporary body file and the issue itself.
 
 ## Not this skill

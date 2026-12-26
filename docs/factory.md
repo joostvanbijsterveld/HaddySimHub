@@ -28,21 +28,37 @@ described in one sentence is usually two issues.
 
 ## The issue shape
 
-Two templates in `.github/ISSUE_TEMPLATE/` produce the shape the skills read;
-blank issues are off, so an issue starts as a change or a bug.
+Four templates in `.github/ISSUE_TEMPLATE/` produce the shape the skills read;
+blank issues are off. Choose the app or factory form to match the issue's primary
+goal, then choose bug or change for its issue shape:
 
-- **Change** — Goal (one sentence, one observable outcome), Why now, In scope and
-  Out of scope (with every sibling named), Acceptance criteria (3-7 in
-  Given / When / Then), and the size budget.
-- **Bug** — Trigger (game and version, dashboard, what you did), Observed (the
-  exact message, log line or value), Expected and according to whom, When it
+- **App bug** — Trigger (game and version, dashboard, what was done), Observed
+  (the exact message, log line or value), Expected and according to whom, When it
   started, Reproduction.
+- **Factory bug** — Trigger (which skill, workflow, script or issue form ran),
+  Observed, Expected and according to which workflow rule, When it started,
+  Reproduction.
+- **App change** and **Factory change** — Goal (one sentence, one observable
+  outcome), Why now, In scope and Out of scope (with every sibling named),
+  Acceptance criteria (3-7 in Given / When / Then), and the size budget.
 
-`gh issue create` bypasses the templates, so an issue the agent writes uses the
-same headings. `analyze-bug` reads Trigger / Observed / Expected, and `refine`
-takes Goal, scope and acceptance criteria as its input.
+Every issue carries exactly one area label:
 
-The templates set no `ready` or `risk:*` label. Before the first normal queue
+- `area:app` — end-user HaddySimHub application work, including games, telemetry,
+  dashboards and coaching.
+- `area:factory` — factory automation and workflow work, including scripts,
+  agents, skills, issue forms and factory documentation.
+
+Choose the area from the issue's primary goal, not from whether it is a bug or a
+change. The area label is independent of `bug`, `enhancement`, `risk:*` and
+`ready`. Bug forms add `bug`; every form adds its matching area label, and forms
+do not set `ready` or `risk:*`.
+
+`gh issue create` bypasses the forms, so the `create-issue` skill chooses exactly
+one area label and uses the same headings. `analyze-bug` reads Trigger / Observed
+/ Expected, and `refine` takes Goal, scope and acceptance criteria as its input.
+
+The forms set no `ready` or `risk:*` label. Before the first normal queue
 selection in each daily run, the factory adds `ready` to open low- and
 medium-risk issues with exactly one recognized risk label, completed blockers
 (or no blockers), and neither `needs-human` nor an open PR carrying

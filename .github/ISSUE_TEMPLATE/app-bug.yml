@@ -1,7 +1,8 @@
-name: Bug report
-description: Something behaves differently from what it should.
+name: App bug report
+description: Something in the HaddySimHub app behaves differently from what it should.
 labels:
   - bug
+  - area:app
 body:
   - type: markdown
     attributes:

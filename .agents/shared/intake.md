@@ -40,6 +40,11 @@ exists so answered questions are not asked again. When the issue is created only
 for traceability inside a skill the user already gave the go-ahead for, that
 go-ahead is the yes step 5 of `create-issue` asks for.
 
+Every new issue also carries exactly one area label: `area:app` for end-user app
+and game-integration work, or `area:factory` for factory automation and workflow
+work. This is separate from bug/change, risk and readiness labels; choose by the
+issue's primary goal. Definitions and examples are in `docs/factory.md`.
+
 ## Ready and risk
 
 An issue the factory may pick up carries `ready`. `risk:low`, `risk:medium` and

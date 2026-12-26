@@ -1,0 +1,57 @@
+name: Factory bug report
+description: A factory automation or issue workflow behaves differently from what it should.
+labels:
+  - bug
+  - area:factory
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The three lines below are what `analyze-bug` starts from. Quote the exact
+        message or output; a paraphrase sends the search the wrong way.
+        [docs/factory.md](https://github.com/joostvanbijsterveld/HaddySimHub/blob/main/docs/factory.md)
+        says how the issue is worked.
+
+  - type: textarea
+    id: trigger
+    attributes:
+      label: Trigger
+      description: >-
+        The skill, workflow, script or issue form that ran, the inputs or issue
+        involved, and what you did.
+      placeholder: Creating a factory issue from GitHub with the factory change form.
+    validations:
+      required: true
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed
+      description: The exact error or log line, the wrong label, or what is missing.
+      placeholder: The new issue was created without its area:factory label.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should happen, and according to which workflow rule or document.
+    validations:
+      required: true
+
+  - type: textarea
+    id: since-when
+    attributes:
+      label: When it started
+      description: The commit, release or workflow change after which it appeared. "Never worked" is an answer too.
+    validations:
+      required: false
+
+  - type: input
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The shortest sequence that shows it. Include a relevant issue or log excerpt when available.
+    validations:
+      required: false

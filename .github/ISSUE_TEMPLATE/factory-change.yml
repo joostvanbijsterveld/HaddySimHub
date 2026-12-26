@@ -1,0 +1,81 @@
+name: Factory change
+description: A small change to factory automation or the issue-to-merge workflow.
+labels:
+  - area:factory
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is the whole record: `ship` reads it, `plan` plans from it and the
+        squash commit closes it. The rule is one behaviour in one place; the size
+        budget and risk ladder are in
+        [docs/factory.md](https://github.com/joostvanbijsterveld/HaddySimHub/blob/main/docs/factory.md).
+        A goal that needs an "and" is usually two issues.
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One sentence with an observable outcome.
+      placeholder: Every new issue has exactly one area label.
+    validations:
+      required: true
+
+  - type: input
+    id: why-now
+    attributes:
+      label: Why now
+      description: What it costs today, or what it blocks. Leave empty when it is obvious.
+    validations:
+      required: false
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: In scope
+      description: >-
+        The script, skill, agent, template or workflow this touches. Name every sibling
+        with the same behavior as in scope or explicitly out.
+      placeholder: |
+        - .opencode/skills/create-issue/SKILL.md
+        - its issue-form templates and checks
+    validations:
+      required: true
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: Tempting but excluded. Each one is a follow-up or not needed.
+      placeholder: |
+        - Changing app behavior: not needed for this factory change.
+    validations:
+      required: false
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: >-
+        3-7 criteria in Given / When / Then form, covering the happy path and the
+        edge cases that matter. Someone else must be able to say pass or fail
+        without asking.
+      value: |
+        - Given ..., when ..., then ...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: size-budget
+    attributes:
+      label: Size budget
+      description: >-
+        Leave every box checked when the change fits. An unchecked box is the reason
+        `ship` stops at the plan and asks for a split.
+      options:
+        - label: One area — one workflow or agent path
+          required: true
+        - label: No new dependency
+          required: true
+        - label: No opportunistic refactor outside the goal
+          required: true
